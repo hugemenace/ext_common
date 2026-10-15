@@ -232,3 +232,51 @@ print("DISABLED", bpy.app.timers.is_registered(probe_preferences.STORE._timer), 
     assert "UPDATES [] False" in completed.stdout
     assert "CHANGED ['label'] True" in completed.stdout
     assert "DISABLED False Changed" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_a_new_version_waits_for_a_restart_after_another_loaded(tmp_path: Path, variable: str) -> None:
+    script = f"""
+import os
+
+from pathlib import Path
+from bl_ext.{REPOSITORY}.{EXTENSION_ID} import HOST
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import bootstrap
+
+PATH = Path(bpy.utils.user_resource("CONFIG")) / "{EXTENSION_ID}_version.json"
+
+
+def reenable(label, recorded=None):
+    addon_utils.disable(MODULE, default_set=False)
+
+    if recorded is not None:
+        PATH.write_text(json.dumps(recorded))
+
+    addon_utils.enable(MODULE, default_set=False)
+    groups = [group.__name__.rpartition(".")[2] for group in bootstrap._registered]
+    operator = hasattr(bpy.types, "WM_OT_{EXTENSION_ID}_say_hello")
+    print(label, bootstrap.restart_pending(), groups, operator, PATH.read_text())
+
+
+prerelease = {{"version": (1, 2, 3), "hash": None, "rev": 4}}
+print("VERSIONS", bootstrap.version_string(prerelease), bootstrap.versioned_title(HOST, "Menu"))
+print("PROCESS", os.getpid())
+reenable("FIRST")
+reenable("UPDATED", {{"version": "0.9.0", "hash": None, "process": os.getpid()}})
+reenable("AGAIN")
+reenable("RESTARTED", {{"version": "0.9.0", "hash": None, "process": 0}})
+"""
+    completed = run_probe(os.environ[variable], tmp_path, RESTART + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    process = next(line.split()[1] for line in completed.stdout.splitlines() if line.startswith("PROCESS "))
+    full = "['native', 'preferences', 'lib', 'operators', 'postload'] True"
+    current = f'{{"version": "1.0.0", "hash": null, "process": {process}}}'
+    earlier = f'{{"version": "0.9.0", "hash": null, "process": {process}}}'
+    assert "VERSIONS 1.2.3-rev4 Menu · Common Probe v1.0.0" in completed.stdout
+    assert f"FIRST False {full} {current}" in completed.stdout
+    assert f"UPDATED True ['preferences', 'postload'] False {earlier}" in completed.stdout
+    assert "Restart Blender to finish loading 1.0.0" in completed.stdout
+    assert f"AGAIN True ['preferences', 'postload'] False {earlier}" in completed.stdout
+    assert f"RESTARTED False {full} {current}" in completed.stdout

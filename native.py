@@ -82,7 +82,7 @@ def load_into(namespace: dict[str, Any]) -> bool:
     try:
         module = load(Path(namespace["__file__"]).parent, namespace["__name__"])
     except ImportError as error:
-        print(f"[{host.extension_id()}] {error}")
+        host.log(str(error))
 
         return False
 

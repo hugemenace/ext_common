@@ -118,10 +118,10 @@ def unregister_registerables(registerables: Sequence[ModuleType]) -> None:
 # such as NATIVE_AVAILABLE, sees what those groups set rather than what they held at import.
 def register_groups(groups: Sequence[ModuleType]) -> None:
     if is_debug():
-        _log("Group load order:")
+        host.log("Group load order:")
 
         for group in groups:
-            _log(f"- ({group_order(group)}) {group.__name__}")
+            host.log(f"- ({group_order(group)}) {group.__name__}")
 
     registered: list[ModuleType] = []
 
@@ -133,7 +133,7 @@ def register_groups(groups: Sequence[ModuleType]) -> None:
             _call_hook(group, "reload")
             _call_hook(group, "register")
         except Exception:
-            _log(f"Failed to register {group.__name__}, unwinding")
+            host.log(f"Failed to register {group.__name__}, unwinding")
             unregister_groups(registered)
 
             raise
@@ -147,7 +147,7 @@ def unregister_groups(groups: Sequence[ModuleType]) -> None:
         try:
             _call_hook(group, "unregister")
         except Exception:
-            _log(f"Failed to unregister {group.__name__}")
+            host.log(f"Failed to unregister {group.__name__}")
             traceback.print_exc()
 
 
@@ -158,7 +158,7 @@ def _call_hook(group: ModuleType, hook_name: str) -> None:
         return
 
     if is_debug():
-        _log(f"{hook_name.capitalize()} {group.__name__}")
+        host.log(f"{hook_name.capitalize()} {group.__name__}")
 
     hook()
 
@@ -179,8 +179,4 @@ def _log_registerable(action: str, registerable: ModuleType) -> None:
         if idname:
             description += f" [{idname}]"
 
-    _log(f"- {action} {description}")
-
-
-def _log(message: str) -> None:
-    print(f"[{host.extension_id()}] {message}")
+    host.log(f"- {action} {description}")

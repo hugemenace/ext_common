@@ -64,3 +64,7 @@ def root() -> Path:
     assert module.__file__ is not None
 
     return Path(module.__file__).parent
+
+
+def log(message: str) -> None:
+    print(f"[{extension_id()}] {message}")

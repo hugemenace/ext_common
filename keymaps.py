@@ -15,18 +15,16 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, TypedDict
 from bpy.types import KeyConfig, KeyMap, KeyMapItem, UILayout
 
-from .host import log
+from .host import Icon, log
 
 
-# Blender's icons and events only exist as literal types in the stubs, so at runtime they're plain strings.
+# Blender's events only exist as literal types in the stubs, so at runtime they're plain strings.
 if TYPE_CHECKING:
-    from bpy.stub_internal.rna_enums import IconItems, EventTypeItems, EventValueItems
+    from bpy.stub_internal.rna_enums import EventTypeItems, EventValueItems
 
-    Icon = IconItems
     Key = EventTypeItems
     Value = EventValueItems
 else:
-    Icon = str
     Key = str
     Value = str
 

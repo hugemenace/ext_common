@@ -1,0 +1,172 @@
+#  ██████╗ ██████╗ ███╗   ███╗███╗   ███╗ ██████╗ ███╗   ██╗
+# ██╔════╝██╔═══██╗████╗ ████║████╗ ████║██╔═══██╗████╗  ██║
+# ██║     ██║   ██║██╔████╔██║██╔████╔██║██║   ██║██╔██╗ ██║
+# ██║     ██║   ██║██║╚██╔╝██║██║╚██╔╝██║██║   ██║██║╚██╗██║
+# ╚██████╗╚██████╔╝██║ ╚═╝ ██║██║ ╚═╝ ██║╚██████╔╝██║ ╚████║
+#  ╚═════╝ ╚═════╝ ╚═╝     ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
+# Extension Common: Shared runtime code for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import tomllib
+
+from typing import Any, NamedTuple
+from bpy.props import EnumProperty
+from collections.abc import Callable, Sequence
+from bpy.types import Context, UILayout, AddonPreferences
+
+from . import keymaps, bootstrap
+from .host import Host, Icon, log, root
+
+
+TAB_PROPERTY = "tab"
+MANIFEST_NAME = "blender_manifest.toml"
+
+RESTART_MESSAGE = "A new version was installed. Restart Blender to finish loading it."
+RELOAD_MESSAGE = "Some settings take effect once scripts are reloaded or Blender restarts."
+
+# The manifest names a license by its SPDX identifier.
+SPDX_PREFIX = "SPDX:"
+LICENSE_NAMES = {"GPL-3.0-or-later": "GNU General Public License v3.0 or later"}
+
+HEADER_SCALE = 1.25
+LINK_SCALE = 1.25
+BUTTON_SCALE = 1.2
+HINT_SPACING = 0.5
+
+
+class Tab(NamedTuple):
+    key: str
+    label: str
+    icon: Icon
+    description: str
+    draw: Callable[[UILayout, AddonPreferences], None]
+
+
+class Action(NamedTuple):
+    idname: str
+    label: str
+    icon: Icon
+
+
+QUIT = Action("wm.quit_blender", "Quit Blender", "QUIT")
+RELOAD = Action("script.reload", "Reload Scripts", "FILE_REFRESH")
+
+
+# The preferences class declares the selected tab as `tab: ui.tab_property(TABS)`. It's UI state, so the store skips
+# it.
+def tab_property(tabs: Sequence[Tab]) -> Any:
+    items = [(tab.key, tab.label, tab.description, tab.icon, index) for index, tab in enumerate(tabs)]
+
+    return EnumProperty(name="Tab", items=items, default=tabs[0].key, options={"SKIP_SAVE"})
+
+
+def keymap_tab(host: Host, modes: Sequence[keymaps.Mode], bindings: Sequence[keymaps.Binding]) -> Tab:
+    def draw(layout: UILayout, preferences: AddonPreferences) -> None:
+        keymaps.draw(layout, modes, bindings)
+
+    return Tab("KEYMAP", "Keymap", "KEY_OPTION", f"The shortcuts {host.name} binds", draw)
+
+
+def about_tab(host: Host) -> Tab:
+    def draw(layout: UILayout, preferences: AddonPreferences) -> None:
+        draw_about(layout, host)
+
+    return Tab("ABOUT", "About", "INFO", "Version, links and licensing", draw)
+
+
+# An update callback for a setting that only takes effect when the add-on registers.
+def require_reload(preferences: AddonPreferences, context: Context) -> None:
+    bootstrap.request_reload()
+
+
+# A pending restart hides the settings, since most of the add-on isn't registered until then. A single tab draws
+# without the row of tabs.
+def draw_preferences(preferences: AddonPreferences, host: Host, tabs: Sequence[Tab]) -> None:
+    layout = preferences.layout
+    assert layout is not None
+
+    if bootstrap.restart_pending():
+        _draw_hint(layout, "ERROR", RESTART_MESSAGE, QUIT)
+
+        return
+
+    if host.metadata["rev"] is not None:
+        _draw_hint(layout, "EXPERIMENTAL", f"Prerelease {bootstrap.version_string(host.metadata)}, for testing only")
+
+    if bootstrap.reload_pending():
+        _draw_hint(layout, "INFO", RELOAD_MESSAGE, QUIT, RELOAD)
+
+    if len(tabs) == 1:
+        tabs[0].draw(layout, preferences)
+
+        return
+
+    header = layout.row()
+    header.scale_y = HEADER_SCALE
+    header.prop(preferences, TAB_PROPERTY, expand=True)
+
+    selected = getattr(preferences, TAB_PROPERTY, None)
+    tab = next((tab for tab in tabs if tab.key == selected), tabs[0])
+    tab.draw(layout.box().column(), preferences)
+
+
+def draw_about(layout: UILayout, host: Host) -> None:
+    manifest = _manifest()
+
+    heading = layout.column()
+    heading.label(text=f"{host.name} v{bootstrap.version_string(host.metadata)}")
+    heading.label(text=manifest.get("tagline", ""))
+
+    if host.links:
+        layout.separator()
+        links = layout.row(align=True)
+        links.scale_y = LINK_SCALE
+
+        for link in host.links:
+            button = links.operator("wm.url_open", text=link.label, icon=link.icon)
+            button.url = link.url
+
+    layout.separator()
+    footer = layout.column()
+
+    for line in credits(manifest):
+        footer.label(text=line)
+
+
+def credits(manifest: dict[str, Any]) -> list[str]:
+    names = [identifier.removeprefix(SPDX_PREFIX) for identifier in manifest.get("license", [])]
+    lines = [f"Released under the {LICENSE_NAMES.get(name, name)}" for name in names]
+
+    return lines + [f"Copyright © {holder}" for holder in manifest.get("copyright", [])]
+
+
+def _manifest() -> dict[str, Any]:
+    path = root() / MANIFEST_NAME
+
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        log(f"Couldn't read {path}: {error}")
+
+        return {}
+
+
+def _draw_hint(layout: UILayout, icon: Icon, message: str, *actions: Action) -> None:
+    column = layout.box().column(align=True)
+
+    row = column.row()
+    row.alert = True
+    row.label(text="", icon=icon)
+    row.label(text=message)
+
+    if not actions:
+        return
+
+    column.separator(factor=HINT_SPACING)
+    buttons = column.row(align=True)
+    buttons.scale_y = BUTTON_SCALE
+
+    for action in actions:
+        buttons.operator(action.idname, text=action.label, icon=action.icon)

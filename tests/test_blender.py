@@ -337,3 +337,33 @@ keymaps.register([keymaps.Binding("Missing", "wm.common_probe_say_hello", "No Su
     assert "REENABLED Probe Menu Mesh ('F8', False, True)" in completed.stdout
     assert f"REENABLED ADDON {both}" in completed.stdout
     assert "Blender has no No Such Keymap keymap for Missing" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_the_preferences_offer_tabs_a_reload_hint_and_the_manifests_credits(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import ui, bootstrap
+
+tab = preferences().bl_rna.properties["tab"]
+print("TABS", list(tab.enum_items.keys()), preferences().tab, tab.is_skip_save)
+print("RELOAD", bootstrap.reload_pending())
+preferences().enabled = False
+print("CHANGED", bootstrap.reload_pending())
+addon_utils.disable(MODULE, default_set=False)
+addon_utils.enable(MODULE, default_set=False)
+print("REENABLED", bootstrap.reload_pending())
+manifest = ui._manifest()
+print("ABOUT", manifest["tagline"], ui.credits(manifest))
+print("OTHER", ui.credits({{"license": ["SPDX:MIT"]}}))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, RESTART + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    credits = "['Released under the GNU General Public License v3.0 or later', 'Copyright © 2026 Huge Menace']"
+    assert "TABS ['GENERAL', 'KEYMAP', 'ABOUT'] GENERAL True" in completed.stdout
+    assert "RELOAD False" in completed.stdout
+    assert "CHANGED True" in completed.stdout
+    assert "REENABLED False" in completed.stdout
+    assert f"ABOUT Exercises the shared runtime code inside Blender {credits}" in completed.stdout
+    assert "OTHER ['Released under the MIT']" in completed.stdout

@@ -13,8 +13,16 @@ import sys
 
 from pathlib import Path
 from dataclasses import dataclass
-from typing import NamedTuple, TypedDict
+from typing import TYPE_CHECKING, NamedTuple, TypedDict
 
+
+# Blender's icons only exist as a literal type in the stubs, so at runtime an icon is a plain string.
+if TYPE_CHECKING:
+    from bpy.stub_internal.rna_enums import IconItems
+
+    Icon = IconItems
+else:
+    Icon = str
 
 # Extensions load as bl_ext.<repository>.<id>, so the add-on's package is the first three parts of any module path
 # inside it, however deeply this copy is vendored.
@@ -30,7 +38,7 @@ class Metadata(TypedDict):
 
 class Link(NamedTuple):
     label: str
-    icon: str
+    icon: Icon
     url: str
 
 

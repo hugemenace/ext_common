@@ -11,7 +11,7 @@
 
 from . import modules
 from .common import bootstrap
-from .common.host import Host, Metadata
+from .common.host import Host, Link, Metadata
 
 
 METADATA: Metadata = {
@@ -20,7 +20,15 @@ METADATA: Metadata = {
     "rev": None,
 }
 
-HOST = Host(name="Common Probe", metadata=METADATA, support_url="https://example.com/support")
+HOST = Host(
+    name="Common Probe",
+    metadata=METADATA,
+    support_url="https://example.com/support",
+    links=(
+        Link("Documentation", "HELP", "https://example.com/docs"),
+        Link("Get in Touch", "URL", "https://example.com"),
+    ),
+)
 
 
 def register() -> None:

@@ -36,6 +36,7 @@ POPUP_DELAY = 0.1
 
 _registered: list[ModuleType] = []
 _restart_pending = False
+_reload_pending = False
 
 
 def version_string(metadata: Metadata) -> str:
@@ -55,9 +56,21 @@ def restart_pending() -> bool:
     return _restart_pending
 
 
-def register(host: Host, modules: ModuleType) -> None:
-    global _restart_pending
+# A setting that only takes effect when the add-on registers asks for a reload, and the next register clears it.
+def request_reload() -> None:
+    global _reload_pending
 
+    _reload_pending = True
+
+
+def reload_pending() -> bool:
+    return _reload_pending
+
+
+def register(host: Host, modules: ModuleType) -> None:
+    global _restart_pending, _reload_pending
+
+    _reload_pending = False
     groups = registration.discover_groups(modules.__path__, modules.__name__)
     _restart_pending = any(_name(group) == NATIVE_GROUP for group in groups) and _needs_restart(host.metadata)
 

@@ -1,0 +1,91 @@
+# Extension Common
+
+The shared runtime code for Huge Menace's Blender add-ons. It covers:
+- registration;
+- the restart after an update;
+- native modules;
+- preferences and their store;
+- keymaps;
+- the preferences UI;
+- poll checks and error reporting.
+
+Every add-on mounts this repository as its `common/` submodule, so a change here reaches all of them once they move to the new tag.
+
+The shared conventions in `tooling/agents/conventions.md` apply here too. Read them before changing anything:
+
+@tooling/agents/conventions.md
+
+
+## Layout
+
+```
+ext_common/
+├── host.py               Host, Link, Metadata and Icon; the add-on's package, ID and root; log()
+├── registration.py       finds groups and their modules, registers them in ORDER, reloads, unwinds on failure
+├── bootstrap.py          the add-on's entry point, the version string, the restart and reload flags
+├── native.py             loads _native-<platform> into the add-on's native group
+├── errors.py             the error popup with a link to the add-on's support page
+├── operators.py          OperatorResult
+├── preferences.py        get_preferences(kind)
+├── preference_store.py   saves preferences to <id>_preferences.json and restores them
+├── polling.py            the ctx_* checks, poll_with_message and the named bundles of checks
+├── keymaps.py            the binding table, its registration, and the preference rows
+├── ui.py                 the preference tabs, the About tab and the notices
+├── __init__.py           banner only; each module is imported on its own
+├── ext.toml              name, tagline, year and banner (there is no manifest), blender_tests
+└── tests/
+    ├── test_*.py         pytest, one file per module that doesn't import bpy
+    ├── test_blender.py   runs the probe add-on in Blender for everything else
+    └── addon/            the probe add-on, which carries this repository as its common/
+```
+
+
+## Rules for This Repository
+
+- **Vendored, never installed.** Each add-on has its own copy, imported under its own package (`bl_ext.<repository>.<id>.common`). So:
+  - imports are relative only, and nothing assumes the package's own name;
+  - module-level state belongs to one add-on, which is why `bootstrap` and `keymaps` can keep it;
+  - no Blender class is registered with a fixed idname.
+- **The `Host` record** carries everything an add-on is named or linked by: its display name, `METADATA`, support URL and About links. Functions that need it take it as an argument. The package, extension ID and root are derived from this module's own path in `host.py`, so they're never passed in.
+- **Generic code belongs here.** It's the standard library of the add-ons: anything that isn't tied to one add-on's own features, such as poll checks, maths and geometry helpers. That holds even while only one add-on uses it, since others, and add-ons still to come, will. Only code that plainly belongs to one add-on stays in it, such as Relay's utilities.
+- **Public names are permanent within a major version.** Every add-on calls them, so renaming or removing one, or changing its parameters, is a breaking change: a `!` commit and a new major version.
+- **Blender assumptions are measured.** Before relying on how Blender behaves, check it headlessly on 4.5.0 and on the latest release, not 4.5 alone. Behaviour has differed between them, as the keymap notes below show.
+
+
+## Testing
+
+- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators` and `polling`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
+- **The Blender tests** in `test_blender.py` cover the rest.
+  - `run_probe` zips `tests/addon/` with this repository's modules as its `common/`, installs it into a throwaway profile, enables it, and runs a script in the background.
+  - The tests print labelled lines and assert on them.
+  - They run on `BLENDER_MIN` and `BLENDER_LATEST`, and are skipped when neither is set.
+- **The probe add-on** is a small add-on built the way a real one is. To test something new, give the probe what it needs:
+  - a group;
+  - a preference;
+  - a binding;
+  - a tab;
+  - an operator.
+- **Drawing can't be tested headlessly.** Blender has no layout in the background. After changing a popup, a notice or a preference tab, check it by hand in a running Blender with the probe installed.
+- `tests/` is a package, so tests import the modules relatively (`from .. import registration`).
+
+
+## How the Modules Fit Together
+
+- **Registration.** The add-on's root calls `bootstrap.register(HOST, modules)`. `bootstrap` asks `registration` for the groups in `ORDER`, then registers them. Each group is reloaded only after the groups before it have registered, so a module that imports a value such as `NATIVE_AVAILABLE` by name sees the value those groups set. A group that fails unwinds everything registered before it, and unregistering never stops part way.
+- **The restart after an update.** Only an add-on with a `native` group is held back, since a loaded native module can't be replaced until Blender quits.
+  - **The record:** `<id>_version.json` in Blender's config folder holds the version, hash and process ID of the last full registration.
+  - **When it holds back:** only when that record is from the same process and a different version or hash.
+  - **What registers then:** the groups up to and including `preferences`, except `native`, plus `postload`.
+  - **What the user sees:** a popup, and `restart_pending()` makes `ui` show only the restart notice.
+  - So a fresh install, a background run and CI never wait for a restart.
+- **The reload flag.** `ui.require_reload` is the update callback for a setting that only takes effect on register. It sets `bootstrap`'s reload flag, and the next `bootstrap.register` clears it, which covers Reload Scripts. Neither flag is a preference property.
+- **Preferences.** The `preferences` group registers the class through `PreferenceStore`. The store wraps every property's update callback, restores saved values without firing them, and saves after each change. It skips `SKIP_SAVE` properties.
+- **Keymaps.**
+  - **Registering:** `keymaps.register(BINDINGS)` adds each binding to the add-on keyconfig and keeps the exact items, and `unregister` removes only those.
+  - **Space and region:** each keymap takes its space and region from Blender's own keymap of that name. Blender silently ignores a binding in a keymap whose space differs.
+  - **Preference rows:** they draw the user keyconfig's copy of each binding, found by operator and properties. Blender saves only changes made to that copy, and changes to the add-on keyconfig's items are lost on a restart.
+  - **Blender 4.5:** switching the add-on off and on drops the user's changes to bindings of the add-on's own operators. 5.0 and newer keep them. The tests edit a binding of a built-in operator for that reason.
+- **The preferences UI.**
+  - **The add-on's `draw`:** the preferences class's `draw` calls `ui.draw_preferences(self, HOST, TABS)`, which draws the notices, then the row of tabs, then the selected tab.
+  - **Standard tabs:** `ui.keymap_tab` and `ui.about_tab` build them.
+  - **The About tab:** reads the tagline, license and copyright from the add-on's `blender_manifest.toml`.

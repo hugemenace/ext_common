@@ -38,6 +38,7 @@ class Link(NamedTuple):
 class Host:
     name: str
     metadata: Metadata
+    support_url: str
     links: tuple[Link, ...] = ()
 
 

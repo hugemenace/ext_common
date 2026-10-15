@@ -13,6 +13,16 @@ from types import ModuleType
 
 from . import modules
 from .common import registration
+from .common.host import Host, Metadata
+
+
+METADATA: Metadata = {
+    "version": (1, 0, 0),
+    "hash": None,
+    "rev": None,
+}
+
+HOST = Host(name="Common Probe", metadata=METADATA, support_url="https://example.com/support")
 
 
 def _groups() -> list[ModuleType]:

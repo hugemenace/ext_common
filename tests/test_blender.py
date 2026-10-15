@@ -77,3 +77,27 @@ def test_an_error_prints_its_traceback_in_the_background(tmp_path: Path, variabl
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "RESULT ['CANCELLED']" in completed.stdout
     assert "RuntimeError: the probe failed on purpose" in completed.stderr
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_get_preferences_returns_the_registered_class(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common.preferences import get_preferences
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.preferences.probe_preferences import ProbePreferences
+
+class UnregisteredPreferences(bpy.types.AddonPreferences):
+    bl_idname = "unregistered"
+
+print("FOUND", type(get_preferences(ProbePreferences)).__name__)
+
+try:
+    get_preferences(UnregisteredPreferences)
+except RuntimeError as error:
+    print("ERROR", error)
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "FOUND ProbePreferences" in completed.stdout
+    assert f"ERROR bl_ext.{REPOSITORY}.{EXTENSION_ID} has no UnregisteredPreferences registered" in completed.stdout

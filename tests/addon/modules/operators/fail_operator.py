@@ -13,13 +13,14 @@ import bpy
 
 from ... import HOST
 from ...common.errors import report_error
+from ...common.operators import OperatorResult
 
 
 class WM_OT_common_probe_fail(bpy.types.Operator):
     bl_idname = "wm.common_probe_fail"
     bl_label = "Fail"
 
-    def execute(self, context: bpy.types.Context) -> set[str]:
+    def execute(self, context: bpy.types.Context) -> OperatorResult:
         try:
             raise RuntimeError("the probe failed on purpose")
         except RuntimeError as error:

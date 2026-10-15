@@ -12,13 +12,14 @@
 import bpy
 
 from ..lib.greeting import GREETING
+from ...common.operators import OperatorResult
 
 
 class WM_OT_common_probe_say_hello(bpy.types.Operator):
     bl_idname = "wm.common_probe_say_hello"
     bl_label = "Say Hello"
 
-    def execute(self, context: bpy.types.Context) -> set[str]:
+    def execute(self, context: bpy.types.Context) -> OperatorResult:
         self.report({"INFO"}, GREETING)
 
         return {"FINISHED"}

@@ -1,0 +1,314 @@
+#  ██████╗ ██████╗ ███╗   ███╗███╗   ███╗ ██████╗ ███╗   ██╗
+# ██╔════╝██╔═══██╗████╗ ████║████╗ ████║██╔═══██╗████╗  ██║
+# ██║     ██║   ██║██╔████╔██║██╔████╔██║██║   ██║██╔██╗ ██║
+# ██║     ██║   ██║██║╚██╔╝██║██║╚██╔╝██║██║   ██║██║╚██╗██║
+# ╚██████╗╚██████╔╝██║ ╚═╝ ██║██║ ╚═╝ ██║╚██████╔╝██║ ╚████║
+#  ╚═════╝ ╚═════╝ ╚═╝     ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
+# Extension Common: Shared runtime code for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+from collections.abc import Callable, Sequence
+
+if TYPE_CHECKING:
+    from bpy.types import Context, Object, Operator
+
+
+# A check pairs a predicate with the message shown when it fails. The predicate is a callable taking the context, or a
+# tuple of the callable and the arguments it takes after the context.
+Predicate = Callable[["Context"], bool] | tuple[Callable[..., bool], *tuple[Any, ...]]
+Check = tuple[Predicate, str]
+
+
+# UV editing has no mode of its own in Blender. It is edit mesh mode inside the Image Editor's UV mode.
+def get_mode(context: Context) -> str:
+    space = context.space_data
+
+    if context.mode == "EDIT_MESH" and space is not None and space.type == "IMAGE_EDITOR":
+        if getattr(space, "mode", None) == "UV":
+            return "EDIT_UV"
+
+    return context.mode
+
+
+# Island selection is a toggle from Blender 5.0 that overrides every other mode, sync selection included. Before 5.0
+# it's an item of the UV select mode, and sync selection follows the mesh select mode instead.
+def get_uv_select_mode(context: Context) -> str | None:
+    tool_settings = context.tool_settings
+
+    if tool_settings is None:
+        return None
+
+    if getattr(tool_settings, "use_uv_select_island", False):
+        return "ISLAND"
+
+    if tool_settings.use_uv_select_sync:
+        vertex, edge, _face = tool_settings.mesh_select_mode
+
+        return "VERTEX" if vertex else "EDGE" if edge else "FACE"
+
+    return tool_settings.uv_select_mode
+
+
+def ctx_is_object_mode(context: Context) -> bool:
+    return context.mode == "OBJECT"
+
+
+def ctx_is_edit_mesh_mode(context: Context) -> bool:
+    return context.mode == "EDIT_MESH"
+
+
+def ctx_is_edit_curve_mode(context: Context) -> bool:
+    return context.mode == "EDIT_CURVE"
+
+
+def ctx_is_edit_armature_mode(context: Context) -> bool:
+    return context.mode == "EDIT_ARMATURE"
+
+
+def ctx_is_edit_lattice_mode(context: Context) -> bool:
+    return context.mode == "EDIT_LATTICE"
+
+
+def ctx_is_edit_uv_mode(context: Context) -> bool:
+    return get_mode(context) == "EDIT_UV"
+
+
+def ctx_is_pose_mode(context: Context) -> bool:
+    return context.mode == "POSE"
+
+
+def ctx_is_view_3d(context: Context) -> bool:
+    return context.area is not None and context.area.type == "VIEW_3D" and context.region is not None
+
+
+# The Image Editor and the UV Editor are one space. Only the area's UI type tells them apart in every object mode,
+# since the space's own mode reports the view outside edit mode.
+def ctx_is_uv_editor(context: Context) -> bool:
+    return context.area is not None and context.area.ui_type == "UV"
+
+
+def ctx_is_edit_mesh_vertex_mode(context: Context) -> bool:
+    vertex, _edge, _face = _mesh_select_mode(context)
+
+    return vertex
+
+
+def ctx_is_edit_mesh_edge_mode(context: Context) -> bool:
+    vertex, edge, _face = _mesh_select_mode(context)
+
+    return not vertex and edge
+
+
+def ctx_is_edit_mesh_face_mode(context: Context) -> bool:
+    vertex, edge, face = _mesh_select_mode(context)
+
+    return not vertex and not edge and face
+
+
+def ctx_is_edit_uv_vertex_mode(context: Context) -> bool:
+    return get_uv_select_mode(context) == "VERTEX"
+
+
+def ctx_is_edit_uv_edge_mode(context: Context) -> bool:
+    return get_uv_select_mode(context) == "EDGE"
+
+
+def ctx_is_edit_uv_face_mode(context: Context) -> bool:
+    return get_uv_select_mode(context) == "FACE"
+
+
+def ctx_is_edit_uv_island_mode(context: Context) -> bool:
+    return get_uv_select_mode(context) == "ISLAND"
+
+
+def ctx_has_no_objects_selected(context: Context) -> bool:
+    return not context.selected_objects
+
+
+def ctx_has_at_least_selected(context: Context, count: int = 1) -> bool:
+    return len(context.selected_objects or ()) >= count
+
+
+def ctx_has_at_most_selected(context: Context, count: int = 1) -> bool:
+    return len(context.selected_objects or ()) <= count
+
+
+def ctx_has_exactly_selected(context: Context, count: int = 1) -> bool:
+    return len(context.selected_objects or ()) == count
+
+
+def ctx_has_objects_in_mode(context: Context) -> bool:
+    return bool(context.objects_in_mode)
+
+
+def ctx_all_selected_of_type(context: Context, types: Sequence[str] = ("MESH",)) -> bool:
+    selected = context.selected_objects
+
+    return bool(selected) and all(obj.type in types for obj in selected)
+
+
+def ctx_any_selected_object_has_data(context: Context) -> bool:
+    return any(obj.data is not None for obj in context.selected_objects or ())
+
+
+def ctx_any_selected_object_has_modifiers(context: Context) -> bool:
+    return any(obj.modifiers for obj in context.selected_objects or ())
+
+
+def ctx_active_object_of_type(context: Context, types: Sequence[str] = ("MESH",)) -> bool:
+    active = context.active_object
+
+    return active is not None and active.type in types
+
+
+def ctx_active_object_is_selected(context: Context) -> bool:
+    active = context.active_object
+
+    return active is not None and active in (context.selected_objects or ())
+
+
+def ctx_has_strict_single_selected_object(context: Context) -> bool:
+    return ctx_has_exactly_selected(context) and ctx_active_object_is_selected(context)
+
+
+def ctx_active_object_has_hierarchy(context: Context) -> bool:
+    active = context.active_object
+
+    return active is not None and (active.parent is not None or bool(active.children))
+
+
+def ctx_active_object_has_dimensions(context: Context) -> bool:
+    active = context.active_object
+
+    return active is not None and active.dimensions.length > 0
+
+
+def ctx_view_layer_has_multiple_objects(context: Context) -> bool:
+    view_layer = context.view_layer
+
+    return view_layer is not None and len(view_layer.objects) > 1
+
+
+# In edit mode the target is the object being edited. Elsewhere it's the active object, which must also be selected.
+def ctx_has_target_object(context: Context, object_type: str | None = None) -> bool:
+    if ctx_is_edit_mesh_mode(context):
+        target = context.object
+    elif ctx_active_object_is_selected(context):
+        target = context.active_object
+    else:
+        target = None
+
+    return target is not None and (object_type is None or target.type == object_type)
+
+
+# A poll's checks have already passed by the time these run, so they return what the checks proved is there.
+def ctx_active_object(context: Context) -> Object:
+    assert context.active_object is not None
+
+    return context.active_object
+
+
+def ctx_edit_object(context: Context) -> Object:
+    assert context.edit_object is not None
+
+    return context.edit_object
+
+
+def ctx_selected_objects(context: Context) -> list[Object]:
+    assert context.selected_objects is not None
+
+    return list(context.selected_objects)
+
+
+def ctx_objects_in_mode(context: Context) -> list[Object]:
+    assert context.objects_in_mode is not None
+
+    return list(context.objects_in_mode)
+
+
+def ctx_other_selected_object(context: Context) -> Object:
+    active = ctx_active_object(context)
+    others = [obj for obj in ctx_selected_objects(context) if obj is not active]
+    assert others
+
+    return others[0]
+
+
+def poll_with_message(cls: type[Operator], context: Context, *checks: Check) -> bool:
+    for predicate, message in checks:
+        function, *arguments = predicate if isinstance(predicate, tuple) else (predicate,)
+
+        if not function(context, *arguments):
+            cls.poll_message_set(message)
+
+            return False
+
+    return True
+
+
+def _mesh_select_mode(context: Context) -> tuple[bool, bool, bool]:
+    tool_settings = context.tool_settings
+
+    if tool_settings is None:
+        return False, False, False
+
+    vertex, edge, face = tool_settings.mesh_select_mode
+
+    return vertex, edge, face
+
+
+# The selection shapes operators keep asking for, named once so a poll reads as its requirement. An operator with one
+# more condition spreads the bundle and appends its own check.
+IN_VIEW_3D: tuple[Check, ...] = ((ctx_is_view_3d, "Only available in the 3D viewport"),)
+
+IN_OBJECT_MODE: tuple[Check, ...] = ((ctx_is_object_mode, "Only available in object mode"),)
+
+SINGLE_EDIT_MESH: tuple[Check, ...] = (
+    (ctx_is_edit_mesh_mode, "Only available in edit mode"),
+    ((ctx_has_exactly_selected, 1), "Select a single object"),
+    ((ctx_all_selected_of_type, ("MESH",)), "The selected object must be a mesh"),
+)
+
+EDIT_MESHES: tuple[Check, ...] = (
+    (ctx_is_edit_mesh_mode, "Only available in edit mode"),
+    (ctx_has_objects_in_mode, "Open a mesh in edit mode"),
+)
+
+SELECTED_OBJECTS: tuple[Check, ...] = (
+    *IN_OBJECT_MODE,
+    ((ctx_has_at_least_selected, 1), "Select at least one object"),
+)
+
+SELECTED_OBJECT_DATA: tuple[Check, ...] = (
+    *SELECTED_OBJECTS,
+    (ctx_any_selected_object_has_data, "The selected objects carry no data"),
+)
+
+SELECTED_MESHES: tuple[Check, ...] = (
+    *SELECTED_OBJECTS,
+    ((ctx_all_selected_of_type, ("MESH",)), "All selected objects must be meshes"),
+    (ctx_active_object_is_selected, "The active object must be selected"),
+)
+
+SINGLE_ACTIVE_MESH: tuple[Check, ...] = (
+    *IN_OBJECT_MODE,
+    (ctx_has_strict_single_selected_object, "Select a single object"),
+    ((ctx_active_object_of_type, ("MESH",)), "The selected object must be a mesh"),
+)
+
+ACTIVE_AND_TARGET_MESH: tuple[Check, ...] = (
+    *IN_OBJECT_MODE,
+    ((ctx_has_exactly_selected, 2), "Select two objects"),
+    (ctx_active_object_is_selected, "The active object must be selected"),
+    ((ctx_active_object_of_type, ("MESH",)), "The active object must be a mesh"),
+)
+
+MODIFIER_STACK: tuple[Check, ...] = (
+    *SELECTED_OBJECTS,
+    (ctx_any_selected_object_has_modifiers, "The selected objects have no modifiers"),
+)

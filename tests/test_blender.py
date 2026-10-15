@@ -10,6 +10,7 @@
 
 
 import os
+import json
 import pytest
 import zipfile
 import subprocess
@@ -130,6 +131,57 @@ except RuntimeError as error:
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "FOUND ProbePreferences" in completed.stdout
     assert f"ERROR bl_ext.{REPOSITORY}.{EXTENSION_ID} has no UnregisteredPreferences registered" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_every_check_runs_against_blenders_context(tmp_path: Path, variable: str) -> None:
+    script = f"""
+import json
+
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import polling
+
+PREFIXES = ("ctx_is_", "ctx_has_", "ctx_all_", "ctx_any_", "ctx_active_object_", "ctx_view_layer_")
+CHECKS = [name for name in dir(polling) if name.startswith(PREFIXES)]
+
+
+def report(label):
+    results = {{name: getattr(polling, name)(bpy.context) for name in CHECKS}}
+    kinds = sorted({{type(result).__name__ for result in results.values()}})
+    modes = polling.get_mode(bpy.context), polling.get_uv_select_mode(bpy.context)
+    print(label, json.dumps(results), kinds, *modes)
+
+
+report("OBJECT")
+print("POLL", bpy.ops.wm.common_probe_say_hello.poll())
+bpy.ops.object.mode_set(mode="EDIT")
+report("EDIT")
+bpy.ops.object.mode_set(mode="OBJECT")
+bpy.ops.object.select_all(action="DESELECT")
+print("DESELECTED", bpy.ops.wm.common_probe_say_hello.poll())
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    lines = {line.split(" ", 1)[0]: line.split(" ", 1)[1] for line in completed.stdout.splitlines() if " " in line}
+
+    # The factory scene has the default cube selected and active, in object mode with vertex selection.
+    object_mode = json.loads(lines["OBJECT"].rsplit(" ", 3)[0])
+    assert lines["OBJECT"].endswith("['bool'] OBJECT VERTEX")
+    assert object_mode["ctx_is_object_mode"]
+    assert object_mode["ctx_has_strict_single_selected_object"]
+    assert object_mode["ctx_active_object_of_type"]
+    assert object_mode["ctx_has_target_object"]
+    assert object_mode["ctx_is_edit_mesh_vertex_mode"]
+    assert not object_mode["ctx_is_view_3d"]
+    assert lines["POLL"] == "True"
+
+    edit_mode = json.loads(lines["EDIT"].rsplit(" ", 3)[0])
+    assert lines["EDIT"].endswith("['bool'] EDIT_MESH VERTEX")
+    assert edit_mode["ctx_is_edit_mesh_mode"]
+    assert edit_mode["ctx_has_objects_in_mode"]
+    assert edit_mode["ctx_has_target_object"]
+    assert not edit_mode["ctx_is_object_mode"]
+    assert lines["DESELECTED"] == "False"
 
 
 @needs_blender

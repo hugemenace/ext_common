@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.0.0 — 2026-10-16
+
+### Features
+
+- Add automatic registration of groups and their modules
+- Add the native module loader
+- Add an error popup that shows the traceback's console and a support link
+- Add OperatorResult for typing operator return values
+- Add get_preferences for reading an add-on's preferences
+- Add a preference store that saves preferences to a file
+- Add poll checks, bundles and poll_with_message
+- Add bootstrap with the version string and a restart gate for native add-ons
+- Add keymaps with a declarative binding table and preference rows
+- Add ui with preference tabs, an About tab and restart, reload and prerelease hints

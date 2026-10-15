@@ -32,6 +32,35 @@ import addon_utils
 addon_utils.enable("bl_ext.{REPOSITORY}.{EXTENSION_ID}", default_set=True)
 """
 
+# Disables and enables the probe without removing it from the preferences, as an update does, so Blender keeps the
+# values it stored.
+RESTART = f"""
+import json
+
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.preferences import probe_preferences
+
+MODULE = "bl_ext.{REPOSITORY}.{EXTENSION_ID}"
+
+
+def preferences():
+    return bpy.context.preferences.addons[MODULE].preferences
+
+
+def restart(data=None):
+    addon_utils.disable(MODULE, default_set=False)
+    probe_preferences.STORE.path().unlink()
+
+    if data is not None:
+        probe_preferences.STORE.path().write_text(json.dumps(data))
+
+    addon_utils.enable(MODULE, default_set=False)
+
+
+def show(label):
+    current = preferences()
+    print(label, current.mode, sorted(current.flags), current.label, current.count)
+"""
+
 needs_blender = pytest.mark.skipif(not BLENDERS, reason="BLENDER_MIN and BLENDER_LATEST aren't set")
 
 
@@ -101,3 +130,53 @@ except RuntimeError as error:
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "FOUND ProbePreferences" in completed.stdout
     assert f"ERROR bl_ext.{REPOSITORY}.{EXTENSION_ID} has no UnregisteredPreferences registered" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_the_store_captures_values_kept_under_earlier_names(tmp_path: Path, variable: str) -> None:
+    script = """
+current = preferences()
+raw = current.bl_system_properties_get(do_create=True) if hasattr(current, "bl_system_properties_get") else current
+raw["earlier_mode"] = 1
+raw["earlier_flags"] = 5
+restart()
+show("RAW")
+print("SAVED", json.loads(probe_preferences.STORE.path().read_text())["preferences"]["mode"])
+
+restart({"filepaths": ["kept"], "slots": {"earlier_mode": "OLD_B", "label": "From slots"}})
+show("SECTIONS")
+saved = json.loads(probe_preferences.STORE.path().read_text())
+print("FILE", sorted(saved), saved["filepaths"], saved["preferences"]["label"])
+"""
+    completed = run_probe(os.environ[variable], tmp_path, RESTART + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "RAW C ['X', 'Z'] Hello 3" in completed.stdout
+    assert "SAVED C" in completed.stdout
+    assert "SECTIONS B ['X', 'Z'] From slots 3" in completed.stdout
+    assert "FILE ['filepaths', 'preferences', 'schema', 'slots'] ['kept'] From slots" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_the_store_loads_what_fits_and_saves_changes(tmp_path: Path, variable: str) -> None:
+    script = """
+restart({"preferences": {"mode": "MISSING", "count": "text", "label": "Fits", "removed": 1}})
+show("LOADED")
+print("UPDATES", probe_preferences.UPDATES, bpy.app.timers.is_registered(probe_preferences.STORE._timer))
+
+preferences().label = "Changed"
+print("CHANGED", probe_preferences.UPDATES, bpy.app.timers.is_registered(probe_preferences.STORE._timer))
+
+addon_utils.disable(MODULE, default_set=False)
+saved = json.loads(probe_preferences.STORE.path().read_text())
+print("DISABLED", bpy.app.timers.is_registered(probe_preferences.STORE._timer), saved["preferences"]["label"])
+"""
+    completed = run_probe(os.environ[variable], tmp_path, RESTART + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "LOADED A ['Y'] Fits 3" in completed.stdout
+    assert "UPDATES [] False" in completed.stdout
+    assert "CHANGED ['label'] True" in completed.stdout
+    assert "DISABLED False Changed" in completed.stdout

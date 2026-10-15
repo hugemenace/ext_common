@@ -42,8 +42,8 @@ def group_order(group: ModuleType) -> int:
     return getattr(group, "ORDER", DEFAULT_ORDER)
 
 
-# Every loose module in a group is discovered rather than listed by hand, so no list can fall out of date. Each one
-# comes back after the siblings it imports from, so a reload never leaves it holding a stale binding.
+# Every loose module in a group is discovered rather than listed by hand, so no list can fall out of date.
+# Each one comes back after the siblings it imports from, so a reload never leaves it holding a stale binding.
 def discover_registerables(package_path: Iterable[str], package_name: str) -> list[ModuleType]:
     registerables = [
         importlib.import_module(f".{module_info.name}", package_name)
@@ -114,8 +114,8 @@ def unregister_registerables(registerables: Sequence[ModuleType]) -> None:
         _log_registerable("Unregistered", registerable)
 
 
-# Each group is reloaded only once the groups before it have registered, so a module that imports a value by name,
-# such as NATIVE_AVAILABLE, sees what those groups set rather than what they held at import.
+# Each group is reloaded only once the groups before it have registered, so a module that imports a value
+# by name, such as NATIVE_AVAILABLE, sees what those groups set rather than what they held at import.
 def register_groups(groups: Sequence[ModuleType]) -> None:
     if is_debug():
         host.log("Group load order:")
@@ -125,8 +125,8 @@ def register_groups(groups: Sequence[ModuleType]) -> None:
 
     registered: list[ModuleType] = []
 
-    # The add-on only works as a whole, so a group that fails stops registration. Everything registered before it is
-    # unwound, and the error is raised again for Blender to report.
+    # The add-on only works as a whole, so a group that fails stops registration. Everything
+    # registered before it is unwound, and the error is raised again for Blender to report.
     for group in groups:
         try:
             importlib.reload(group)

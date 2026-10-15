@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     from bpy.types import Context, Object, Operator
 
 
-# A check pairs a predicate with the message shown when it fails. The predicate is a callable taking the context, or a
-# tuple of the callable and the arguments it takes after the context.
+# A check pairs a predicate with the message shown when it fails. The predicate is a callable
+# taking the context, or a tuple of the callable and the arguments it takes after the context.
 Predicate = Callable[["Context"], bool] | tuple[Callable[..., bool], *tuple[Any, ...]]
 Check = tuple[Predicate, str]
 
@@ -35,8 +35,8 @@ def get_mode(context: Context) -> str:
     return context.mode
 
 
-# Island selection is a toggle from Blender 5.0 that overrides every other mode, sync selection included. Before 5.0
-# it's an item of the UV select mode, and sync selection follows the mesh select mode instead.
+# Island selection is a toggle from Blender 5.0 that overrides every other mode, sync selection included.
+# Before 5.0 it's an item of the UV select mode, and sync selection follows the mesh select mode instead.
 def get_uv_select_mode(context: Context) -> str | None:
     tool_settings = context.tool_settings
 
@@ -86,8 +86,8 @@ def ctx_is_view_3d(context: Context) -> bool:
     return context.area is not None and context.area.type == "VIEW_3D" and context.region is not None
 
 
-# The Image Editor and the UV Editor are one space. Only the area's UI type tells them apart in every object mode,
-# since the space's own mode reports the view outside edit mode.
+# The Image Editor and the UV Editor are one space. Only the area's UI type tells them apart
+# in every object mode, since the space's own mode reports the view outside edit mode.
 def ctx_is_uv_editor(context: Context) -> bool:
     return context.area is not None and context.area.ui_type == "UV"
 
@@ -262,8 +262,8 @@ def _mesh_select_mode(context: Context) -> tuple[bool, bool, bool]:
     return vertex, edge, face
 
 
-# The selection shapes operators keep asking for, named once so a poll reads as its requirement. An operator with one
-# more condition spreads the bundle and appends its own check.
+# The selection shapes operators keep asking for, named once so a poll reads as its requirement.
+# An operator with one more condition spreads the bundle and appends its own check.
 IN_VIEW_3D: tuple[Check, ...] = ((ctx_is_view_3d, "Only available in the 3D viewport"),)
 
 IN_OBJECT_MODE: tuple[Check, ...] = ((ctx_is_object_mode, "Only available in object mode"),)

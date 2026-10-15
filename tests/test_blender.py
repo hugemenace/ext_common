@@ -33,8 +33,8 @@ import addon_utils
 addon_utils.enable("bl_ext.{REPOSITORY}.{EXTENSION_ID}", default_set=True)
 """
 
-# Disables and enables the probe without removing it from the preferences, as an update does, so Blender keeps the
-# values it stored.
+# Disables and enables the probe without removing it from the
+# preferences, as an update does, so Blender keeps the values it stored.
 RESTART = f"""
 import json
 

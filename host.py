@@ -24,8 +24,8 @@ if TYPE_CHECKING:
 else:
     Icon = str
 
-# Extensions load as bl_ext.<repository>.<id>, so the add-on's package is the first three parts of any module path
-# inside it, however deeply this copy is vendored.
+# Extensions load as bl_ext.<repository>.<id>, so the add-on's package is the first
+# three parts of any module path inside it, however deeply this copy is vendored.
 EXTENSION_ROOT = "bl_ext"
 EXTENSION_PACKAGE_DEPTH = 3
 

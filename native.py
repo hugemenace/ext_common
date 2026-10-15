@@ -20,8 +20,8 @@ from types import ModuleType
 from . import host
 
 
-# The keys are sys.platform and the lower-cased platform.machine(). The names are Blender's, which the binaries,
-# ext.toml, CI and the manifests all use too.
+# The keys are sys.platform and the lower-cased platform.machine(). The names
+# are Blender's, which the binaries, ext.toml, CI and the manifests all use too.
 PLATFORMS = {
     ("linux", "x86_64"): "linux-x64",
     ("darwin", "arm64"): "macos-arm64",
@@ -76,8 +76,8 @@ def exports(module: ModuleType) -> dict[str, Any]:
     return {name: getattr(module, name) for name in names}
 
 
-# The add-on's native package passes its globals(), so the binary's exports become its own attributes and the typed
-# stubs declared there under TYPE_CHECKING describe them.
+# The add-on's native package passes its globals(), so the binary's exports become its
+# own attributes and the typed stubs declared there under TYPE_CHECKING describe them.
 def load_into(namespace: dict[str, Any]) -> bool:
     try:
         module = load(Path(namespace["__file__"]).parent, namespace["__name__"])

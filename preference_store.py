@@ -230,8 +230,8 @@ def _raw_properties(preferences: AddonPreferences) -> Any:
     return preferences
 
 
-# Blender keeps an enum as the item's value, which is its index unless the items say otherwise, and a multi-select
-# enum as a bitmask of those values. Booleans are kept as 0 or 1.
+# Blender keeps an enum as the item's value, which is its index unless the items say otherwise,
+# and a multi-select enum as a bitmask of those values. Booleans are kept as 0 or 1.
 def _from_raw(prop: Property, raw: Any, previous: PreviousName) -> Any:
     if isinstance(prop, EnumProperty):
         items = list(previous.items.values()) if previous.items is not None else None

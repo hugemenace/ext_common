@@ -110,8 +110,8 @@ def _needs_restart(metadata: Metadata) -> bool:
     return False
 
 
-# Until the restart, only the groups the preferences need register, plus the keymaps, so the user's changes to the
-# bindings survive the session. The native group stays out, since loading it is what needs the restart.
+# Until the restart, only the groups the preferences need register, plus the keymaps, so the user's changes to
+# the bindings survive the session. The native group stays out, since loading it is what needs the restart.
 def _restart_groups(groups: list[ModuleType]) -> list[ModuleType]:
     names = [_name(group) for group in groups]
     end = names.index(PREFERENCES_GROUP) + 1 if PREFERENCES_GROUP in names else 0

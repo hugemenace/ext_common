@@ -57,8 +57,8 @@ class Binding(NamedTuple):
     properties: Mapping[str, Any] = {}
 
 
-# The exact items registered, so unregister removes those and never a binding the user or another add-on made on the
-# same key.
+# The exact items registered, so unregister removes those and
+# never a binding the user or another add-on made on the same key.
 _registered: list[tuple[KeyMap, KeyMapItem]] = []
 
 
@@ -85,8 +85,8 @@ def register(bindings: Sequence[Binding]) -> None:
 
 
 # Blender keeps the user's changes to a binding apart from the item registered here, and applies them again whenever
-# the item comes back, so removing it loses nothing. Blender 4.5 is the exception: switching the add-on off and on, an
-# update included, drops the changes to a binding of the add-on's own operator, though a restart keeps them.
+# the item comes back, so removing it loses nothing. Blender 4.5 is the exception: switching the add-on off and on,
+# an update included, drops the changes to a binding of the add-on's own operator, though a restart keeps them.
 def unregister() -> None:
     for keymap, keymap_item in reversed(_registered):
         keymap.keymap_items.remove(keymap_item)
@@ -94,9 +94,9 @@ def unregister() -> None:
     _registered.clear()
 
 
-# The user's copy of a binding is the one Blender runs, and the only one whose changes it saves. A user is free to move
-# a binding onto another key, so the operator and its properties identify it, and each binding in a keymap needs its
-# own.
+# The user's copy of a binding is the one Blender runs, and the only one whose changes
+# it saves. A user is free to move a binding onto another key, so the operator and its
+# properties identify it, and each binding in a keymap needs its own.
 def user_keymap_item(binding: Binding) -> KeyMapItem | None:
     window_manager = bpy.context.window_manager
     keymap = _find(window_manager.keyconfigs.user if window_manager is not None else None, binding.keymap)
@@ -123,8 +123,8 @@ def draw(layout: UILayout, modes: Sequence[Mode], bindings: Sequence[Binding]) -
         layout.separator()
 
 
-# Blender silently ignores a binding in a keymap whose space or region differs from its own keymap of that name, so
-# both come from that keymap. The new keymap is the existing one when the add-on keyconfig already has it.
+# Blender silently ignores a binding in a keymap whose space or region differs from its own keymap of that name,
+# so both come from that keymap. The new keymap is the existing one when the add-on keyconfig already has it.
 def _keymap(key_config: KeyConfig, name: str) -> KeyMap | None:
     window_manager = bpy.context.window_manager
     reference = _find(window_manager.keyconfigs.default if window_manager is not None else None, name)

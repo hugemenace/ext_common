@@ -280,3 +280,60 @@ reenable("RESTARTED", {{"version": "0.9.0", "hash": None, "process": 0}})
     assert "Restart Blender to finish loading 1.0.0" in completed.stdout
     assert f"AGAIN True ['preferences', 'postload'] False {earlier}" in completed.stdout
     assert f"RESTARTED False {full} {current}" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_the_keymap_removes_only_its_own_items_and_keeps_the_users_changes(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import keymaps
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.lib.keymap import BINDINGS
+
+WINDOW_MANAGER = bpy.context.window_manager
+
+
+def report(label):
+    WINDOW_MANAGER.keyconfigs.update()
+
+    for binding in BINDINGS:
+        item = keymaps.user_keymap_item(binding)
+        bound = None if item is None else (item.type, bool(item.shift), item.active)
+        print(label, binding.label, binding.keymap, bound)
+
+    items = WINDOW_MANAGER.keyconfigs.addon.keymaps["Object Mode"].keymap_items
+    print(label, "ADDON", sorted((item.idname, getattr(item.properties, "name", "")) for item in items))
+
+
+other = WINDOW_MANAGER.keyconfigs.addon.keymaps["Object Mode"].keymap_items.new("wm.call_menu", "F8", "PRESS")
+other.properties.name = "VIEW3D_MT_add"
+report("ENABLED")
+# Blender 4.5 drops the changes to a binding of the add-on's own operator when it's switched off, so this edits the
+# binding of a built-in one.
+edited = keymaps.user_keymap_item(BINDINGS[1])
+edited.type = "F9"
+edited.active = False
+# Blender records the user's changes when it updates the keyconfigs, which it does on every event in a session.
+WINDOW_MANAGER.keyconfigs.update()
+addon_utils.disable(MODULE, default_set=False)
+report("DISABLED")
+addon_utils.enable(MODULE, default_set=False)
+report("REENABLED")
+keymaps.register([keymaps.Binding("Missing", "wm.common_probe_say_hello", "No Such Keymap", "F8")])
+"""
+    completed = run_probe(os.environ[variable], tmp_path, RESTART + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    other = "('wm.call_menu', 'VIEW3D_MT_add')"
+    both = f"[('wm.call_menu', 'COMMON_PROBE_MT_main'), {other}, ('wm.common_probe_say_hello', '')]"
+    assert "ENABLED Say Hello Object Mode ('F8', True, True)" in completed.stdout
+    assert "ENABLED Probe Menu Object Mode ('F8', False, True)" in completed.stdout
+    assert "ENABLED Probe Menu Mesh ('F8', False, True)" in completed.stdout
+    assert f"ENABLED ADDON {both}" in completed.stdout
+    assert "DISABLED Say Hello Object Mode None" in completed.stdout
+    assert "DISABLED Probe Menu Object Mode None" in completed.stdout
+    assert "DISABLED Probe Menu Mesh None" in completed.stdout
+    assert f"DISABLED ADDON [{other}]" in completed.stdout
+    assert "REENABLED Probe Menu Object Mode ('F9', False, False)" in completed.stdout
+    assert "REENABLED Probe Menu Mesh ('F8', False, True)" in completed.stdout
+    assert f"REENABLED ADDON {both}" in completed.stdout
+    assert "Blender has no No Such Keymap keymap for Missing" in completed.stdout

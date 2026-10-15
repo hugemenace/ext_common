@@ -1,0 +1,32 @@
+#  ██████╗ ██████╗ ███╗   ███╗███╗   ███╗ ██████╗ ███╗   ██╗
+# ██╔════╝██╔═══██╗████╗ ████║████╗ ████║██╔═══██╗████╗  ██║
+# ██║     ██║   ██║██╔████╔██║██╔████╔██║██║   ██║██╔██╗ ██║
+# ██║     ██║   ██║██║╚██╔╝██║██║╚██╔╝██║██║   ██║██║╚██╗██║
+# ╚██████╗╚██████╔╝██║ ╚═╝ ██║██║ ╚═╝ ██║╚██████╔╝██║ ╚████║
+#  ╚═════╝ ╚═════╝ ╚═╝     ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
+# Extension Common: Shared runtime code for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import bpy
+
+from ..lib.greeting import GREETING
+
+
+class WM_OT_common_probe_say_hello(bpy.types.Operator):
+    bl_idname = "wm.common_probe_say_hello"
+    bl_label = "Say Hello"
+
+    def execute(self, context: bpy.types.Context) -> set[str]:
+        self.report({"INFO"}, GREETING)
+
+        return {"FINISHED"}
+
+
+def register() -> None:
+    bpy.utils.register_class(WM_OT_common_probe_say_hello)
+
+
+def unregister() -> None:
+    bpy.utils.unregister_class(WM_OT_common_probe_say_hello)

@@ -609,3 +609,117 @@ print("CLEARED", materials.clear_object_materials(cube), materials.has_material_
     assert "SLOTS True ['Material']" in completed.stdout
     assert "ASSIGNED ['Probe']" in completed.stdout
     assert "CLEARED 1 False" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_edit_mode_reads_and_writes_selections_attributes_and_vertex_groups(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from {COMMON} import meshes, materials, attributes, vertex_groups
+
+cube = bpy.data.objects["Cube"]
+tool_settings = bpy.context.tool_settings
+bpy.ops.object.mode_set(mode="EDIT")
+bpy.ops.mesh.select_all(action="SELECT")
+selection = meshes.selected_vertex_indices(cube), meshes.selected_edge_vertex_pairs(cube)
+print("MODES", meshes.select_mode_flags(), meshes.has_selected_elements(cube, "verts"))
+print("SELECTION", *(len(selected) for selected in selection), len(meshes.selected_face_vertex_indices(cube)))
+print("INDICES", meshes.element_indices([(0, 1), (1, 2)]), meshes.elements_share_vertices([(0, 1), (1, 2)]))
+print("APART", meshes.elements_share_vertices([(0, 1), (2, 3)]))
+
+start = meshes.vertex_coordinates(cube, [0])[0]
+meshes.write_vertex_coordinates(cube, {{0: start + Vector((0.0, 0.0, 1.0))}})
+print("MOVED", rounded(meshes.vertex_coordinates(cube, [0])[0] - start))
+meshes.write_vertex_coordinates(cube, {{0: start}})
+meshes.offset_edit_mesh_vertices(cube, Vector((1.0, 0.0, 0.0)))
+print("OFFSET", rounded(meshes.vertex_coordinates(cube, [0])[0] - start))
+meshes.offset_edit_mesh_vertices(cube, Vector((-1.0, 0.0, 0.0)))
+marked = meshes.mark_selected_edges_sharp_and_seam(cube)
+print("MARKED", marked, meshes.clear_edge_marks(cube), meshes.clear_edge_marks(cube))
+
+bm = bmesh.from_edit_mesh(cube.data)
+bm.faces.ensure_lookup_table()
+first = bm.faces[0]
+shared = first.edges[0]
+second = next(face for face in shared.link_faces if face != first)
+lifted = meshes.lifted_geometry([("FACE", first), ("FACE", second), ("EDGE", shared), ("VERT", shared.verts[0])])
+print("LIFTED", len(lifted[0]), len(lifted[1]), [len(face) for face in lifted[2]])
+
+edge, corner = attributes.domain_for_rna("EDGE"), attributes.domain_for_rna("CORNER")
+print("DOMAINS", edge.label, edge.icon, corner, attributes.active_domain().label)
+tool_settings.mesh_select_mode = (False, True, True)
+print("EDGES", attributes.active_domain().label, attributes.is_select_mode("faces"), attributes.is_select_mode("verts"))
+tool_settings.mesh_select_mode = (False, False, True)
+face = attributes.DOMAINS[2]
+base = attributes.attribute_base_name(face, "Probe")
+names = [attributes.create_attribute(cube, face.sequence, base, "FLOAT") for _ in range(2)]
+print("CREATED", names, attributes.prefixed_float_attributes(cube, "FACE", "Probe"))
+attributes.write_attribute_selected(cube, "faces", names[0], "FLOAT", 2.5)
+print("WRITTEN", attributes.read_attribute_selected(cube, "faces", names[0], "FLOAT"))
+snapshot = attributes.snapshot_attribute(cube, "faces", names[0], "FLOAT")
+attributes.reset_attribute_selected(cube, "faces", names[0], "FLOAT")
+print("RESET", attributes.read_attribute_selected(cube, "faces", names[0], "FLOAT"))
+attributes.restore_attribute(cube, "faces", names[0], "FLOAT", snapshot)
+print("RESTORED", attributes.read_attribute_selected(cube, "faces", names[0], "FLOAT"))
+
+for face_element in bm.faces:
+    face_element.select = face_element.index == 0
+
+attributes.write_attribute(cube, "faces", names[1], "FLOAT", 1.0, 0.5)
+# Blender stores creases in an ordinary named attribute, and the listing leaves that attribute out.
+bm.edges.layers.float.new("crease_edge")
+print("PARTIAL", attributes.snapshot_attribute(cube, "faces", names[1], "FLOAT"))
+listed = sorted(attribute.name for attribute in attributes.mesh_attributes(cube))
+on_faces = sorted(attribute.name for attribute in attributes.domain_attributes(cube, "FACE"))
+print("LISTED", listed, on_faces, "crease_edge" in cube.data.attributes)
+attributes.remove_attribute(cube, "faces", names[1], "FLOAT")
+print("REMOVED", attributes.prefixed_float_attributes(cube, "FACE", "Probe"))
+
+material = bpy.data.materials.new("Probe")
+assigned = materials.assign_face_material(cube, material)
+bm = bmesh.from_edit_mesh(cube.data)
+slots = [slot.material.name for slot in cube.material_slots]
+print("FACES", assigned, slots, [face.material_index for face in bm.faces])
+
+tool_settings.mesh_select_mode = (True, False, False)
+bpy.ops.mesh.select_all(action="SELECT")
+groups = [vertex_groups.create_vertex_group(cube, "Group") for _ in range(2)]
+print("GROUPS", groups, vertex_groups.vertex_group_names(cube), vertex_groups.find_vertex_group(cube, "Missing"))
+vertex_groups.write_vertex_group_selected(cube, groups[0], 0.5)
+print("WEIGHTS", vertex_groups.read_vertex_group_selected(cube, groups[0]))
+weights = vertex_groups.snapshot_vertex_group(cube, groups[0])
+removed = vertex_groups.remove_selected_from_vertex_group(cube, groups[0])
+print("UNASSIGNED", removed, vertex_groups.snapshot_vertex_group(cube, groups[0]).count(None))
+vertex_groups.restore_vertex_group(cube, groups[0], weights)
+print("REWEIGHTED", vertex_groups.read_vertex_group_selected(cube, groups[0]))
+vertex_groups.remove_vertex_group(cube, groups[1])
+left = vertex_groups.vertex_group_names(cube)
+print("LEFT", left, vertex_groups.remove_all_vertex_groups(cube), cube.vertex_groups[:])
+"""
+    completed = run_probe(os.environ[variable], tmp_path, GEOMETRY + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    faces = "['Probe_FaceAttribute', 'Probe_FaceAttribute.001']"
+    assert "MODES (True, False, False) True" in completed.stdout
+    assert "SELECTION 8 12 6" in completed.stdout
+    assert "INDICES [0, 1, 2] True" in completed.stdout
+    assert "APART False" in completed.stdout
+    assert "MOVED (0.0, 0.0, 1.0)" in completed.stdout
+    assert "OFFSET (-1.0, 0.0, 0.0)" in completed.stdout
+    assert "MARKED True 12 0" in completed.stdout
+    assert "LIFTED 6 1 [4, 4]" in completed.stdout
+    assert "DOMAINS Edge EDGESEL None Vertex" in completed.stdout
+    assert "EDGES Edge True False" in completed.stdout
+    assert f"CREATED {faces} {faces}" in completed.stdout
+    assert "WRITTEN [2.5, 2.5, 2.5, 2.5, 2.5, 2.5]" in completed.stdout
+    assert "RESET [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]" in completed.stdout
+    assert "RESTORED [2.5, 2.5, 2.5, 2.5, 2.5, 2.5]" in completed.stdout
+    assert "PARTIAL [1.0, 0.5, 0.5, 0.5, 0.5, 0.5]" in completed.stdout
+    assert f"LISTED {faces[:-1]}, 'UVMap'] {faces} True" in completed.stdout
+    assert "REMOVED ['Probe_FaceAttribute']" in completed.stdout
+    assert "FACES 1 ['Material', 'Probe'] [1, 0, 0, 0, 0, 0]" in completed.stdout
+    assert "GROUPS ['Group', 'Group.001'] ['Group', 'Group.001'] None" in completed.stdout
+    assert "WEIGHTS [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]" in completed.stdout
+    assert "UNASSIGNED 8 8" in completed.stdout
+    assert "REWEIGHTED [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]" in completed.stdout
+    assert "LEFT ['Group'] 1 []" in completed.stdout

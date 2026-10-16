@@ -844,3 +844,61 @@ print("INPUT", node_groups.get_node_input(nodes, amount), *found)
     assert "DETACHED None" in completed.stdout
     assert "SOCKETS ['Amount', 'Geometry'] True True" in completed.stdout
     assert "INPUT 2.5 2.5 None" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_picking_finds_the_face_edge_or_vertex_under_the_cursor(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from types import SimpleNamespace
+from {COMMON} import picking, elements
+
+# Background Blender has no viewport to pick in, so this builds a top view by hand: an orthographic camera ten units
+# up, looking straight down, with 50 pixels to a unit and the world origin in the middle of a 200 pixel region.
+region = SimpleNamespace(width=200, height=200)
+view = Matrix.Translation((0.0, 0.0, -10.0))
+projection = Matrix.Diagonal((0.5, 0.5, -0.01, 1.0)) @ view
+region_3d = SimpleNamespace(
+    is_perspective=False, view_perspective="ORTHO", view_matrix=view, perspective_matrix=projection,
+)
+cube = bpy.data.objects["Cube"]
+
+origin, direction = picking.mouse_ray(region, region_3d, (150.0, 100.0))
+print("RAY", rounded(origin.xy), rounded(direction), picking.unwrap_grab_coord(region, (250.0, -10.0)))
+pick_mesh = picking.build_pick_mesh(bpy.context, cube)
+print("OWNED", pick_mesh.owns_bmesh)
+cursors = {{
+    "CENTER": (100, 100), "NEAR_EDGE": (140, 100), "NEAR_VERT": (140, 140), "OFF_EDGE": (160, 100), "AWAY": (199, 199),
+}}
+
+for label, coord in cursors.items():
+    picked = picking.pick_element(pick_mesh, cube, region, region_3d, coord, 1.0)
+
+    if picked is None:
+        print(label, None)
+        continue
+
+    kind, element = picked
+    center = elements.element_center(cube, kind, element)
+    radius = round(elements.element_radius(cube, kind, element), 4)
+    print(label, kind, rounded(center), radius, rounded(elements.element_plane(cube, kind, element).normal))
+
+picking.free_pick_mesh(pick_mesh)
+bpy.ops.object.mode_set(mode="EDIT")
+bpy.ops.mesh.select_all(action="SELECT")
+pick_mesh = picking.build_pick_mesh(bpy.context, cube)
+vertices = elements.selected_element_centers(cube)
+bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+print("EDITED", pick_mesh.owns_bmesh, len(vertices), len(elements.selected_element_centers(cube)))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, GEOMETRY + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "RAY (1.0, 0.0) (0.0, 0.0, -1.0) (51.0, 189.0)" in completed.stdout
+    assert "OWNED True" in completed.stdout
+    assert "CENTER FACE (0.0, 0.0, 1.0) 1.4142 (0.0, 0.0, 1.0)" in completed.stdout
+    assert "NEAR_EDGE EDGE (1.0, 0.0, 1.0) 1.0 (0.7071, 0.0, 0.7071)" in completed.stdout
+    assert "NEAR_VERT VERT (1.0, 1.0, 1.0) 0.0 (0.5774, 0.5774, 0.5774)" in completed.stdout
+    assert "OFF_EDGE EDGE (1.0, 0.0, 1.0) 1.0 (0.7071, 0.0, 0.7071)" in completed.stdout
+    assert "AWAY None" in completed.stdout
+    assert "EDITED False 8 6" in completed.stdout

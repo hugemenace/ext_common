@@ -497,3 +497,115 @@ print("RADIANS", units.format_angle(pi / 2), units.parse_angle("1"))
     assert "NONE 3 1.5" in completed.stdout
     assert "DEGREES 90.0° 0.7854" in completed.stdout
     assert "RADIANS 1.5708 rad 1.0" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_objects_and_materials_are_created_moved_and_cleaned_up(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from {COMMON} import meshes, objects, materials
+
+context = bpy.context
+collection = context.scene.collection
+cube = bpy.data.objects["Cube"]
+depsgraph = context.evaluated_depsgraph_get()
+light = bpy.data.objects["Light"]
+evaluated = meshes.evaluated_mesh(depsgraph, cube) is not None, meshes.evaluated_mesh(depsgraph, light)
+print("MESH", meshes.get_object_mesh(cube).name, *evaluated)
+
+verts = [Vector(point) for point in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 0))]
+placed = Matrix.Translation((3.0, 0.0, 0.0))
+triangle = objects.create_mesh_object("Triangle", placed, verts, [], [(0, 1, 2)], collection)
+overlapping = meshes.has_overlapping_vertices(cube.data), meshes.has_overlapping_vertices(triangle.data)
+print("CREATED", triangle.name, len(triangle.data.polygons), rounded(triangle.location), *overlapping)
+
+empty = objects.create_empty_object("Empty", "CUBE", 0.5, collection)
+empty.location = (1.0, 1.0, 1.0)
+context.view_layer.update()
+objects.parent_keeping_transform(empty, triangle)
+context.view_layer.update()
+print("PARENTED", empty.parent.name, rounded(empty.matrix_world.translation))
+objects.unparent_keeping_transform(empty)
+context.view_layer.update()
+print("UNPARENTED", empty.parent, rounded(empty.matrix_world.translation))
+print("DISPLAY", empty.empty_display_type, empty.empty_display_size)
+
+objects.parent_keeping_transform(empty, triangle)
+offset = Vector((1.0, 0.0, 0.0))
+objects.shift_origin(triangle, offset)
+meshes.offset_mesh_vertices(triangle.data, offset)
+context.view_layer.update()
+corner = triangle.matrix_world @ triangle.data.vertices[1].co
+print("SHIFTED", rounded(triangle.location), rounded(corner), rounded(empty.matrix_world.translation))
+
+objects.select_only(context, [triangle, empty])
+print("SELECTED", sorted(obj.name for obj in context.selected_objects), context.view_layer.objects.active.name)
+
+matrix = Matrix.LocRotScale(Vector(), Quaternion((0.0, 0.0, 1.0), 0.5), (2.0, 2.0, 2.0))
+aligned = objects.aligned_matrix(matrix, Vector((1.0, 1.0, 1.0)))
+print("ALIGNED", rounded(aligned.translation), rounded(aligned.to_scale()), round(aligned.to_quaternion().angle, 4))
+turned = objects.axis_alignment_rotation(Quaternion(), Vector((1.0, 0.0, 0.0)))
+print("TURNED", rounded(turned @ Vector((0.0, 0.0, 1.0))))
+
+print("APPLIED", objects.has_unapplied_scale(cube), objects.has_unapplied_rotation(cube))
+cube.scale = (2.0, 1.0, 1.0)
+cube.rotation_euler = (0.0, 0.0, 0.5)
+print("UNAPPLIED", objects.has_unapplied_scale(cube), objects.has_unapplied_rotation(cube))
+cube.scale = (-1.0, 1.0, 1.0)
+cube.rotation_euler = (0.0, 0.0, 0.0)
+print("MIRRORED", objects.has_unapplied_scale(cube), objects.has_unapplied_rotation(cube))
+cube.scale = (1.0, 1.0, 1.0)
+context.view_layer.update()
+
+radius = round(objects.objects_bounds_radius([cube], Vector()), 4)
+print("BOUNDS", rounded(objects.objects_bounds_center([cube])), radius, rounded(objects.bounds_center(verts)))
+print("SIZE", rounded(objects.bounds_size(verts)))
+
+duplicate = objects.duplicate_object(cube)
+print("DUPLICATE", duplicate.name, duplicate.data != cube.data, [owner.name for owner in duplicate.users_collection])
+duplicate.data = cube.data
+shared = objects.data_is_shared(cube.data)
+print("SHARED", shared, objects.make_data_single_user(duplicate), objects.make_data_single_user(duplicate))
+mesh_name = duplicate.data.name
+objects.remove_object(duplicate)
+print("REMOVED", objects.data_is_shared(cube.data), "Cube.001" in bpy.data.objects, mesh_name in bpy.data.meshes)
+
+print("LINEAR", tuple(round(value, 4) for value in materials.linear_color((255, 128, 0))))
+material = bpy.data.materials.new("Probe")
+
+if material.node_tree is None:
+    material.use_nodes = True
+
+materials.write_shader_color(material, (0.5, 0.25, 0.0, 1.0), 0.8)
+shader = next(node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED").inputs
+print("SHADER", rounded(shader["Base Color"].default_value), round(shader["Roughness"].default_value, 4))
+print("SLOTS", materials.has_material_slots(cube), [slot.material.name for slot in cube.material_slots])
+materials.assign_object_material(cube, material)
+print("ASSIGNED", [slot.material.name for slot in cube.material_slots])
+print("CLEARED", materials.clear_object_materials(cube), materials.has_material_slots(cube))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, GEOMETRY + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "MESH Cube True None" in completed.stdout
+    assert "CREATED Triangle 1 (3.0, 0.0, 0.0) False True" in completed.stdout
+    assert "PARENTED Triangle (1.0, 1.0, 1.0)" in completed.stdout
+    assert "UNPARENTED None (1.0, 1.0, 1.0)" in completed.stdout
+    assert "DISPLAY CUBE 0.5" in completed.stdout
+    assert "SHIFTED (4.0, 0.0, 0.0) (4.0, 0.0, 0.0) (1.0, 1.0, 1.0)" in completed.stdout
+    assert "SELECTED ['Empty', 'Triangle'] Triangle" in completed.stdout
+    assert "ALIGNED (1.0, 1.0, 1.0) (2.0, 2.0, 2.0) 0.5" in completed.stdout
+    assert "TURNED (1.0, 0.0, 0.0)" in completed.stdout
+    assert "APPLIED False False" in completed.stdout
+    assert "UNAPPLIED True True" in completed.stdout
+    assert "MIRRORED True False" in completed.stdout
+    assert "BOUNDS (0.0, 0.0, 0.0) 1.7321 (0.5, 0.5, 0.0)" in completed.stdout
+    assert "SIZE (1.0, 1.0, 0.0)" in completed.stdout
+    assert "DUPLICATE Cube.001 True ['Collection']" in completed.stdout
+    assert "SHARED True True False" in completed.stdout
+    assert "REMOVED False False False" in completed.stdout
+    assert "LINEAR (1.0, 0.2195, 0.0, 1.0)" in completed.stdout
+    assert "SHADER (0.5, 0.25, 0.0, 1.0) 0.8" in completed.stdout
+    assert "SLOTS True ['Material']" in completed.stdout
+    assert "ASSIGNED ['Probe']" in completed.stdout
+    assert "CLEARED 1 False" in completed.stdout

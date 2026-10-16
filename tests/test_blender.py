@@ -902,3 +902,50 @@ print("EDITED", pick_mesh.owns_bmesh, len(vertices), len(elements.selected_eleme
     assert "OFF_EDGE EDGE (1.0, 0.0, 1.0) 1.0 (0.7071, 0.0, 0.7071)" in completed.stdout
     assert "AWAY None" in completed.stdout
     assert "EDITED False 8 6" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_viewport_overlays_and_shading_are_hidden_stashed_and_restored(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from types import SimpleNamespace
+from {COMMON} import drawing, viewports
+
+screen = bpy.data.screens["Layout"]
+area = next(area for area in screen.areas if area.type == "VIEW_3D")
+print("SCALE", drawing.viewport_scale(bpy.context) == bpy.context.preferences.system.pixel_size)
+region_3d = viewports.viewport_region_3d(SimpleNamespace(region_data=None, area=area))
+print("REGION", region_3d == area.spaces.active.region_3d)
+
+guides = viewports.hide_viewport_guides(area)
+print("GUIDES", guides, set(viewports.overlay_state(area, tuple(guides)).values()))
+viewports.set_overlay_state(area, guides)
+print("SHOWN", viewports.overlay_state(area, tuple(guides)) == guides)
+overlays = viewports.hide_viewport_overlays(area)
+print("OVERLAYS", overlays, viewports.overlay_state(area, ("show_overlays",)))
+viewports.set_overlay_state(area, overlays)
+
+fields = ("type", "light", "single_color")
+state = viewports.shading_state(area, fields)
+viewports.stash_shading(area, "probe_shading", state)
+viewports.set_shading_state(area, {{"type": "WIREFRAME", "single_color": (1.0, 0.0, 0.0)}})
+stashed = viewports.stashed_shading(area, "probe_shading") == state
+print("SHADING", viewports.shading_state(area, fields)["type"], stashed)
+viewports.set_shading_state(area, viewports.stashed_shading(area, "probe_shading"))
+viewports.clear_stashed_shading(area, "probe_shading")
+unstashed = viewports.stashed_shading(area, "probe_shading"), "probe_shading" in screen
+print("UNSTASHED", viewports.shading_state(area, fields) == state, *unstashed)
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    guides = {
+        "show_floor": True, "show_axis_x": True, "show_axis_y": True, "show_axis_z": False, "show_ortho_grid": True,
+    }
+    assert "SCALE True" in completed.stdout
+    assert "REGION True" in completed.stdout
+    assert f"GUIDES {guides} {{False}}" in completed.stdout
+    assert "SHOWN True" in completed.stdout
+    assert "OVERLAYS {'show_overlays': True} {'show_overlays': False}" in completed.stdout
+    assert "SHADING WIREFRAME True" in completed.stdout
+    assert "UNSTASHED True None False" in completed.stdout

@@ -6,7 +6,8 @@ Every Huge Menace add-on carries a copy of this repository as its `common/` pack
 - how they register;
 - their preferences and keymaps;
 - poll checks and error reporting;
-- loading a native module.
+- loading a native module;
+- the geometry, mesh and modifier helpers behind their modelling tools.
 
 The add-ons behave the same way, and a fix here reaches all of them. It's for developers. Users get it inside each add-on and never install it themselves.
 
@@ -20,6 +21,9 @@ The add-ons behave the same way, and a fix here reaches all of them. It's for de
 - **Keymaps:** `keymaps` registers a table of key bindings and removes exactly those items again. It also draws them in the preferences as an enable toggle and key per binding.
 - **Poll checks:** `polling` has checks for each Blender mode and selection state, with `poll_with_message` to tell the user why an operator is unavailable.
 - **Error reporting:** `errors` prints the traceback and shows a popup with a link to the add-on's support page.
+- **Geometry:** `planes`, `circles`, `polygons`, `arrangements` and `view_space` hold the maths behind interactive modelling tools. That covers planes from a face, edge, vertex or the view, the visual centre of a polygon, and splitting crossing edges into faces.
+- **Meshes and objects:** `meshes`, `attributes`, `vertex_groups` and `materials` read and write edit-mode selections, attributes, weights and materials. `objects`, `modifiers`, `booleans`, `lattices` and `node_groups` create and arrange objects, and build modifier stacks that behave the same on every supported Blender version.
+- **Interaction:** `picking` finds the face, edge or vertex under the cursor, and `elements` gives its centre and plane. `units` shows and reads values in the scene's units, `drawing` draws viewport overlays, and `viewports` hides and restores the 3D view's overlays and shading.
 - **Helpers:** `preferences.get_preferences` returns the add-on's typed preferences, `operators.OperatorResult` types operator return values, and `host` holds the add-on's details.
 
 ## Requirements

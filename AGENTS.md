@@ -7,7 +7,8 @@ The shared runtime code for Huge Menace's Blender add-ons. It covers:
 - preferences and their store;
 - keymaps;
 - the preferences UI;
-- poll checks and error reporting.
+- poll checks and error reporting;
+- the geometry, mesh, object and modifier helpers behind modelling tools, picking and viewport drawing.
 
 Every add-on mounts this repository as its `common/` submodule, so a change here reaches all of them once they move to the new tag.
 
@@ -31,6 +32,25 @@ ext_common/
 ├── polling.py            the ctx_* checks, poll_with_message and the named bundles of checks
 ├── keymaps.py            the binding table, its registration, and the preference rows
 ├── ui.py                 the preference tabs, the About tab and the notices
+├── planes.py             Plane from a matrix, the view, an element or three points; projection and rays
+├── circles.py            the circumcentre of three points, and points on a circle
+├── polygons.py           the point deepest inside a polygon, a port of polylabel
+├── view_space.py         where points lead and which way they wind, as seen from the view
+├── arrangements.py       splits crossing edges where they meet and fills the faces they enclose
+├── units.py              formats and parses lengths and angles in the scene's units
+├── drawing.py            GPU drawing for viewport overlays: points, lines, discs, fills, rounded rectangles
+├── meshes.py             mesh access, edit-mode selections, vertex coordinates and edge marks
+├── objects.py            creates, parents, aligns, measures, duplicates and removes objects
+├── attributes.py         mesh domains, and named attributes read and written in edit mode
+├── vertex_groups.py      vertex group weights read and written in edit mode
+├── materials.py          viewport and shader colours, object and face materials
+├── modifiers.py          adds modifiers with working settings, and orders the stack
+├── booleans.py           the boolean solver across Blender versions, and the booleans that use an object
+├── lattices.py           lattices that wrap an object, their resolution and snapshots
+├── node_groups.py        Geometry Nodes modifier inputs across Blender versions
+├── picking.py            the face, edge or vertex under the cursor
+├── elements.py           the centre, plane and radius of a picked face, edge or vertex
+├── viewports.py          the 3D view's region, overlays and shading, and a stash that outlives the session
 ├── __init__.py           banner only; each module is imported on its own
 ├── ext.toml              name, tagline, year and banner (there is no manifest), blender_tests
 └── tests/
@@ -59,13 +79,15 @@ ext_common/
   - `run_probe` zips `tests/addon/` with this repository's modules as its `common/`, installs it into a throwaway profile, enables it, and runs a script in the background.
   - The tests print labelled lines and assert on them.
   - They run on `BLENDER_MIN` and `BLENDER_LATEST`, and are skipped when neither is set.
+  - The geometry, mesh and object helpers run against the factory scene and its default cube. Background Blender
+    has no viewport, so picking runs against a stand-in orthographic view built from plain objects.
 - **The probe add-on** is a small add-on built the way a real one is. To test something new, give the probe what it needs:
   - a group;
   - a preference;
   - a binding;
   - a tab;
   - an operator.
-- **Drawing can't be tested headlessly.** Blender has no layout in the background. After changing a popup, a notice or a preference tab, check it by hand in a running Blender with the probe installed.
+- **Drawing can't be tested headlessly.** Blender has no layout or GPU drawing in the background. After changing a popup, a notice, a preference tab or `drawing`, check it by hand in a running Blender, with the probe or an add-on that uses it installed.
 - `tests/` is a package, so tests import the modules relatively (`from .. import registration`).
 
 

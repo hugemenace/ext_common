@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 — 2026-10-16
+
+### Features
+
+- Add plane, circle, polygon and arrangement geometry
+- Add length and angle formatting in the scene's units
+- Add mesh, object and material helpers
+- Add edit-mode attribute and vertex group helpers
+- Add modifier, boolean, lattice and node group helpers
+- Add face, edge and vertex picking
+- Add viewport drawing and overlay helpers
+
 ## 1.0.1 — 2026-10-16
 
 Maintenance release.

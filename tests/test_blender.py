@@ -452,3 +452,48 @@ print("LINES", len(lines.points), len(lines.edges), lines.faces, arrangements.lo
     assert "SHORT None" in completed.stdout
     assert "FILLED 5 (1.0, 1.0, 0.0) 8 [3, 3, 3, 3]" in completed.stdout
     assert "LINES 5 8 () [(0, 1), (1, 2), (2, 0)]" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_lengths_and_angles_follow_the_scenes_units(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from math import pi
+from {COMMON} import units
+
+settings = bpy.context.scene.unit_settings
+print("METERS", units.format_length(1.5), units.parse_length("2.5"))
+settings.length_unit = "MILLIMETERS"
+print("MILLIMETERS", units.format_length(0.0126), round(units.parse_length("12.5"), 6))
+
+try:
+    units.parse_length("33..")
+except ValueError as error:
+    print("INVALID", error)
+
+settings.length_unit = "KILOMETERS"
+print("KILOMETERS", units.format_length(0.5), units.format_length(1e-12))
+settings.length_unit = "METERS"
+settings.scale_length = 2.0
+print("SCALED", units.format_length(1.0), units.parse_length("2"))
+settings.system = "IMPERIAL"
+settings.length_unit = "INCHES"
+print("INCHES", units.format_length(0.0508), round(units.parse_length("2"), 6))
+settings.system = "NONE"
+print("NONE", units.format_length(1.5), units.parse_length("3"))
+print("DEGREES", units.format_angle(pi / 2), round(units.parse_angle("45"), 4))
+settings.system_rotation = "RADIANS"
+print("RADIANS", units.format_angle(pi / 2), units.parse_angle("1"))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "METERS 1.50m 2.5" in completed.stdout
+    assert "MILLIMETERS 13mm 0.0125" in completed.stdout
+    assert "INVALID 33.." in completed.stdout
+    assert "KILOMETERS 0.000500km 0.00km" in completed.stdout
+    assert "SCALED 2.00m 1.0" in completed.stdout
+    assert 'INCHES 4.0" 0.0254' in completed.stdout
+    assert "NONE 3 1.5" in completed.stdout
+    assert "DEGREES 90.0° 0.7854" in completed.stdout
+    assert "RADIANS 1.5708 rad 1.0" in completed.stdout

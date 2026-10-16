@@ -723,3 +723,124 @@ print("LEFT", left, vertex_groups.remove_all_vertex_groups(cube), cube.vertex_gr
     assert "UNASSIGNED 8 8" in completed.stdout
     assert "REWEIGHTED [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]" in completed.stdout
     assert "LEFT ['Group'] 1 []" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_modifiers_lattices_and_node_inputs_are_added_ordered_and_read_back(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from {COMMON} import booleans, lattices, modifiers, node_groups
+
+
+def names():
+    return [modifier.name for modifier in cube.modifiers]
+
+
+context = bpy.context
+cube = bpy.data.objects["Cube"]
+util = bpy.data.objects.new("Util", cube.data.copy())
+context.scene.collection.objects.link(util)
+
+solver = booleans.fast_boolean_solver()
+expected = "FLOAT" if bpy.app.version >= (5, 0, 0) else "FAST"
+print("SOLVER", solver == expected, next(iter(booleans.boolean_solver_options().values())) == solver)
+boolean = modifiers.add_boolean_modifier(cube, util, "UNION")
+print("BOOLEAN", boolean.operation, boolean.object.name, boolean.solver == solver, boolean.material_mode)
+booleans.duplicate_boolean_modifier(cube, boolean, util)
+print("TARGETS", [(target.name, modifier.name) for target, modifier in booleans.boolean_targets(context, util)])
+booleans.remove_boolean_modifiers_for_util(context, util)
+print("UNLINKED", names())
+
+bevel = modifiers.add_bevel_modifier(cube)
+weld = modifiers.add_weld_modifier(cube)
+vertex_bevel = modifiers.add_vertex_bevel_modifier(cube)
+triangulate = modifiers.add_triangulate_modifier(cube)
+print("STACK", names(), modifiers.is_vertex_bevel_modifier(vertex_bevel), modifiers.is_vertex_bevel_modifier(bevel))
+in_order = modifiers.has_modifier_sequence(cube, ["BEVEL", "TRIANGULATE"])
+print("SEQUENCE", in_order, modifiers.has_modifier_sequence(cube, ["TRIANGULATE", "WELD"]))
+print("FOUND", modifiers.has_modifier(cube, modifiers.is_weld_modifier), modifiers.is_bevel_modifier(vertex_bevel))
+after_weld = modifiers.after_last_modifier(modifiers.is_weld_modifier)(cube, triangulate)
+after_itself = modifiers.after_last_modifier(modifiers.is_triangulate_modifier)(cube, triangulate)
+print("PLACEMENT", after_weld, after_itself, modifiers.stack_start(cube, triangulate))
+modifiers.move_modifier_to_index(triangulate, 0)
+print("FIRST", names())
+modifiers.move_modifier_to_last_before(triangulate, modifiers.is_vertex_bevel_modifier)
+print("BEFORE", names())
+modifiers.move_modifier_to_last(bevel)
+print("LAST", names(), modifiers.pin_modifier(weld).use_pin_to_last)
+
+for modifier in list(cube.modifiers):
+    modifiers.remove_modifier(modifier)
+
+added = [
+    modifiers.add_solidify_modifier(cube), modifiers.add_simple_deform_modifier(cube),
+    modifiers.add_mirror_modifier(cube, util), modifiers.add_decimate_modifier(cube),
+    modifiers.add_weighted_normal_modifier(cube), modifiers.add_subdivision_modifier(cube),
+    modifiers.add_remesh_modifier(cube), modifiers.add_corrective_smooth_modifier(cube),
+]
+print("ADDED", [modifier.type for modifier in added], added[2].mirror_object.name)
+
+flat = bpy.data.objects.new("Flat", bpy.data.meshes.new("Flat"))
+flat.data.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)])
+context.scene.collection.objects.link(flat)
+context.view_layer.update()
+print("FLAT", lattices.common_flat_axes([flat]), lattices.common_flat_axes([flat, cube]), lattices.common_flat_axes([]))
+wrapper = lattices.create_lattice_object("Lattice", lattices.lattice_matrix(flat), cube.users_collection)
+matrix = wrapper.matrix_world
+owners = [owner.name for owner in wrapper.users_collection]
+print("WRAPPED", rounded(matrix.translation), rounded(matrix.to_scale()), owners)
+
+lattice = wrapper.data
+snapshot = lattices.lattice_snapshot(lattice)
+lattices.set_lattice_resolution(lattice, (3, 4, 5))
+lattices.set_lattice_interpolation(lattice, ("KEY_LINEAR", "KEY_CARDINAL", "KEY_BSPLINE"))
+print("RESIZED", lattices.lattice_resolution(lattice), lattices.lattice_interpolation(lattice), len(lattice.points))
+lattices.restore_lattice(lattice, snapshot)
+restored = lattices.lattice_snapshot(lattice) == snapshot
+print("RESTORED", lattices.lattice_resolution(lattice), lattices.lattice_interpolation(lattice), restored)
+deform = modifiers.add_lattice_modifier(cube, wrapper)
+print("DEFORM", lattices.modifier_lattice(deform) == lattice)
+deform.object = None
+print("DETACHED", lattices.modifier_lattice(deform))
+
+group = bpy.data.node_groups.new("Probe", "GeometryNodeTree")
+group.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+group.interface.new_socket("Amount", in_out="INPUT", socket_type="NodeSocketFloat")
+group.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+nodes = cube.modifiers.new("Nodes", "NODES")
+nodes.node_group = group
+identifiers = node_groups.socket_identifiers(group)
+amount = node_groups.socket_identifier(nodes, "Amount")
+on_rna = node_groups.SOCKETS_ARE_RNA == (bpy.app.version >= (5, 2, 0))
+print("SOCKETS", sorted(identifiers), amount == identifiers["Amount"], on_rna)
+node_groups.set_node_input(nodes, amount, 2.5)
+found = node_groups.find_node_input(nodes, amount), node_groups.find_node_input(nodes, "Missing")
+print("INPUT", node_groups.get_node_input(nodes, amount), *found)
+"""
+    completed = run_probe(os.environ[variable], tmp_path, GEOMETRY + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    types = [
+        "SOLIDIFY", "SIMPLE_DEFORM", "MIRROR", "DECIMATE", "WEIGHTED_NORMAL", "SUBSURF", "REMESH", "CORRECTIVE_SMOOTH",
+    ]
+    interpolation = "('KEY_BSPLINE', 'KEY_BSPLINE', 'KEY_BSPLINE')"
+    assert "SOLVER True True" in completed.stdout
+    assert "BOOLEAN UNION Util True TRANSFER" in completed.stdout
+    assert "TARGETS [('Cube', 'Boolean'), ('Cube', 'Boolean.001')]" in completed.stdout
+    assert "UNLINKED []" in completed.stdout
+    assert "STACK ['Bevel', 'Weld', 'Bevel.001', 'Triangulate'] True False" in completed.stdout
+    assert "SEQUENCE True False" in completed.stdout
+    assert "FOUND True True" in completed.stdout
+    assert "PLACEMENT 2 None 0" in completed.stdout
+    assert "FIRST ['Triangulate', 'Bevel', 'Weld', 'Bevel.001']" in completed.stdout
+    assert "BEFORE ['Bevel', 'Weld', 'Triangulate', 'Bevel.001']" in completed.stdout
+    assert "LAST ['Weld', 'Triangulate', 'Bevel.001', 'Bevel'] True" in completed.stdout
+    assert f"ADDED {types} Util" in completed.stdout
+    assert "FLAT (False, False, True) (False, False, False) (False, False, False)" in completed.stdout
+    assert "WRAPPED (0.0, 0.0, 0.0) (2.0, 2.0, 1.0) ['Collection']" in completed.stdout
+    assert "RESIZED (3, 4, 5) ('KEY_LINEAR', 'KEY_CARDINAL', 'KEY_BSPLINE') 60" in completed.stdout
+    assert f"RESTORED (2, 2, 2) {interpolation} True" in completed.stdout
+    assert "DEFORM True" in completed.stdout
+    assert "DETACHED None" in completed.stdout
+    assert "SOCKETS ['Amount', 'Geometry'] True True" in completed.stdout
+    assert "INPUT 2.5 2.5 None" in completed.stdout

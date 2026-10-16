@@ -18,14 +18,14 @@ from bpy.types import Context, UIPopupMenu
 from .host import Host
 
 
-# The popup opens from a timer, once the failing operator has returned.
+# The popup is opened from a timer so that the failing operator has returned first.
 POPUP_DELAY = 0.25
 
 
 def report_error(context: Context, host: Host, error: BaseException) -> None:
     traceback.print_exception(error)
 
-    # There's no window for a popup in the background, and opening one there crashes Blender.
+    # Background Blender has no window for a popup, and opening one there crashes Blender.
     if bpy.app.background:
         return
 
@@ -39,7 +39,8 @@ def report_error(context: Context, host: Host, error: BaseException) -> None:
         layout.label(text="Check the system console for details")
         layout.separator()
 
-        # Only Windows has a console window for Blender to toggle. Elsewhere it's the terminal Blender started from.
+        # Only Windows has a console window that Blender can toggle. On other
+        # systems, the console is the terminal that Blender was started from.
         if sys.platform == "win32":
             layout.operator("wm.console_toggle", text="Open System Console", icon="CONSOLE")
 

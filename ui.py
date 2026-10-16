@@ -54,7 +54,8 @@ QUIT = Action("wm.quit_blender", "Quit Blender", "QUIT")
 RELOAD = Action("script.reload", "Reload Scripts", "FILE_REFRESH")
 
 
-# The preferences class declares the selected tab as `tab: ui.tab_property(TABS)`. It's UI state, so the store skips it.
+# The preferences class declares the selected tab as `tab: ui.tab_property(TABS)`. The
+# selected tab is UI state, so it is marked `SKIP_SAVE` and the store does not save it.
 def tab_property(tabs: Sequence[Tab]) -> Any:
     items = [(tab.key, tab.label, tab.description, tab.icon, index) for index, tab in enumerate(tabs)]
 
@@ -75,17 +76,17 @@ def about_tab(host: Host) -> Tab:
     return Tab("ABOUT", "About", "INFO", "Version, links and licensing", draw)
 
 
-# An update callback for a setting that only takes effect when the add-on registers.
+# This is the update callback for a setting that only takes effect when the add-on registers.
 def require_reload(preferences: AddonPreferences, context: Context) -> None:
     bootstrap.request_reload()
 
 
-# A pending restart hides the settings, since most of the add-on isn't
-# registered until then. A single tab draws without the row of tabs.
 def draw_preferences(preferences: AddonPreferences, host: Host, tabs: Sequence[Tab]) -> None:
     layout = preferences.layout
     assert layout is not None
 
+    # If a restart is pending, the settings are hidden, because
+    # most of the add-on is not registered until Blender restarts.
     if bootstrap.restart_pending():
         _draw_hint(layout, "ERROR", RESTART_MESSAGE, QUIT)
 

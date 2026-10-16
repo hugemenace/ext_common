@@ -18,7 +18,7 @@ from bpy.types import KeyConfig, KeyMap, KeyMapItem, UILayout
 from .host import Icon, log
 
 
-# Blender's events only exist as literal types in the stubs, so at runtime they're plain strings.
+# Blender's event types and values only exist as literal types in the stubs, so at runtime each one is a plain string.
 if TYPE_CHECKING:
     from bpy.stub_internal.rna_enums import EventTypeItems, EventValueItems
 
@@ -40,7 +40,7 @@ class Modifiers(TypedDict, total=False):
     oskey: bool
 
 
-# A mode heads the bindings of one keymap in the preferences.
+# In the preferences, each mode is a heading above the bindings of one keymap.
 class Mode(NamedTuple):
     keymap: str
     label: str
@@ -57,8 +57,8 @@ class Binding(NamedTuple):
     properties: Mapping[str, Any] = {}
 
 
-# The exact items registered, so unregister removes those and
-# never a binding the user or another add-on made on the same key.
+# The registered items are kept so that `unregister` removes only those,
+# and never a binding that the user or another add-on made on the same key.
 _registered: list[tuple[KeyMap, KeyMapItem]] = []
 
 
@@ -84,9 +84,9 @@ def register(bindings: Sequence[Binding]) -> None:
         _registered.append((keymap, keymap_item))
 
 
-# Blender keeps the user's changes to a binding apart from the item registered here, and applies them again whenever
-# the item comes back, so removing it loses nothing. Blender 4.5 is the exception: switching the add-on off and on,
-# an update included, drops the changes to a binding of the add-on's own operator, though a restart keeps them.
+# Blender stores the user's changes to a binding separately from the registered item, and applies them again when the
+# item is registered again, so removing the item does not lose them. In Blender 4.5, disabling and enabling the
+# add-on, including for an update, loses the changes to bindings of the add-on's own operators. A restart keeps them.
 def unregister() -> None:
     for keymap, keymap_item in reversed(_registered):
         keymap.keymap_items.remove(keymap_item)
@@ -94,9 +94,9 @@ def unregister() -> None:
     _registered.clear()
 
 
-# The user's copy of a binding is the one Blender runs, and the only one whose changes
-# it saves. A user is free to move a binding onto another key, so the operator and its
-# properties identify it, and each binding in a keymap needs its own.
+# Blender runs the user keyconfig's copy of a binding, and only saves changes made to that copy.
+# The user can move a binding to another key, so the copy is found by its operator and properties
+# instead. Each binding in a keymap therefore needs a different operator or properties.
 def user_keymap_item(binding: Binding) -> KeyMapItem | None:
     window_manager = bpy.context.window_manager
     keymap = _find(window_manager.keyconfigs.user if window_manager is not None else None, binding.keymap)
@@ -123,8 +123,9 @@ def draw(layout: UILayout, modes: Sequence[Mode], bindings: Sequence[Binding]) -
         layout.separator()
 
 
-# Blender silently ignores a binding in a keymap whose space or region differs from its own keymap of that name,
-# so both come from that keymap. The new keymap is the existing one when the add-on keyconfig already has it.
+# Blender ignores a binding in a keymap whose space or region differs from Blender's
+# own keymap of the same name, so the space and region are copied from that keymap. If
+# the add-on keyconfig already has the keymap, `keymaps.new` returns the existing one.
 def _keymap(key_config: KeyConfig, name: str) -> KeyMap | None:
     window_manager = bpy.context.window_manager
     reference = _find(window_manager.keyconfigs.default if window_manager is not None else None, name)

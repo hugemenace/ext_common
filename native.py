@@ -20,8 +20,8 @@ from types import ModuleType
 from . import host
 
 
-# The keys are sys.platform and the lower-cased platform.machine(). The names
-# are Blender's, which the binaries, ext.toml, CI and the manifests all use too.
+# The keys are `sys.platform` and the lower-case `platform.machine()`. The values are
+# Blender's platform names, which the binaries, `ext.toml`, CI and the manifests also use.
 PLATFORMS = {
     ("linux", "x86_64"): "linux-x64",
     ("darwin", "arm64"): "macos-arm64",
@@ -54,7 +54,7 @@ def load(directory: Path, package_name: str) -> ModuleType:
     if not path.is_file():
         raise ImportError(f"Native module not found: {path}")
 
-    # The spec's name must be the one the module was compiled with, or its init function isn't found.
+    # The spec must use the name that the module was compiled with, so that Python can find its init function.
     spec = importlib.util.spec_from_file_location(MODULE_NAME, path)
 
     if spec is None or spec.loader is None:
@@ -63,7 +63,8 @@ def load(directory: Path, package_name: str) -> ModuleType:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    # Blender's extension policy forbids adding top-level modules, so it's kept under the package that loaded it.
+    # Blender's extension policy forbids adding top-level modules,
+    # so the module is registered under the package that loaded it.
     sys.modules.pop(MODULE_NAME, None)
     sys.modules[f"{package_name}.{MODULE_NAME}"] = module
 
@@ -76,8 +77,8 @@ def exports(module: ModuleType) -> dict[str, Any]:
     return {name: getattr(module, name) for name in names}
 
 
-# The add-on's native package passes its globals(), so the binary's exports become its
-# own attributes and the typed stubs declared there under TYPE_CHECKING describe them.
+# The add-on's native package passes its `globals()`, so the binary's exports become attributes
+# of that package. The typed stubs under `TYPE_CHECKING` in the package describe those exports.
 def load_into(namespace: dict[str, Any]) -> bool:
     try:
         module = load(Path(namespace["__file__"]).parent, namespace["__name__"])

@@ -31,7 +31,7 @@ VERSION_KEY = "version"
 HASH_KEY = "hash"
 PROCESS_KEY = "process"
 
-# The popup opens from a timer, once Blender has finished enabling the add-on.
+# The popup is opened from a timer so that Blender has finished enabling the add-on first.
 POPUP_DELAY = 0.1
 
 _registered: list[ModuleType] = []
@@ -56,7 +56,8 @@ def restart_pending() -> bool:
     return _restart_pending
 
 
-# A setting that only takes effect when the add-on registers asks for a reload, and the next register clears it.
+# A setting that only takes effect when the add-on registers calls
+# this to request a reload. The next `register` clears the request.
 def request_reload() -> None:
     global _reload_pending
 
@@ -95,8 +96,9 @@ def _path() -> Path:
     return Path(bpy.utils.user_resource("CONFIG", create=True)) / f"{extension_id()}{FILE_SUFFIX}"
 
 
-# A native module stays loaded until Blender quits, so once one version has loaded it, no other version can load its
-# own until a restart. The file records the version that last registered in full, and the process it registered in.
+# A native module stays loaded until Blender quits, so a different version of the
+# add-on cannot load its own native module until Blender restarts. The file records the
+# version that last registered all of its groups, and the process it registered in.
 def _needs_restart(metadata: Metadata) -> bool:
     path = _path()
     recorded = _read(path)
@@ -110,8 +112,8 @@ def _needs_restart(metadata: Metadata) -> bool:
     return False
 
 
-# Until the restart, only the groups the preferences need register, plus the keymaps, so the user's changes to
-# the bindings survive the session. The native group stays out, since loading it is what needs the restart.
+# Until Blender restarts, only the groups up to `preferences` are registered, plus `postload` so that the user's changes
+# to the add-on's keymaps are not lost. The native group is left out, because loading it is what needs the restart.
 def _restart_groups(groups: list[ModuleType]) -> list[ModuleType]:
     names = [_name(group) for group in groups]
     end = names.index(PREFERENCES_GROUP) + 1 if PREFERENCES_GROUP in names else 0
@@ -125,7 +127,7 @@ def _restart_groups(groups: list[ModuleType]) -> list[ModuleType]:
 def _ask_for_restart(host: Host) -> None:
     log(f"Restart Blender to finish loading {version_string(host.metadata)}")
 
-    # There's no window for a popup in the background, and opening one there crashes Blender.
+    # Background Blender has no window for a popup, and opening one there crashes Blender.
     if bpy.app.background:
         return
 

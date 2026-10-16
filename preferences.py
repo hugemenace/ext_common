@@ -20,7 +20,8 @@ from .host import package
 Preferences = TypeVar("Preferences", bound=AddonPreferences)
 
 
-# Blender files an add-on's preferences under its package, which is also the bl_idname its preferences class must use.
+# Blender stores an add-on's preferences under its package name,
+# which is also the `bl_idname` that its preferences class must use.
 def get_preferences(kind: type[Preferences]) -> Preferences:
     blender = bpy.context.preferences
     name = package()

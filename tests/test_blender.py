@@ -33,7 +33,7 @@ import addon_utils
 addon_utils.enable("bl_ext.{REPOSITORY}.{EXTENSION_ID}", default_set=True)
 """
 
-# Disables and enables the probe without removing it from the
+# `restart` disables and enables the probe without removing it from the
 # preferences, as an update does, so Blender keeps the values it stored.
 RESTART = f"""
 import json
@@ -65,7 +65,7 @@ def show(label):
 needs_blender = pytest.mark.skipif(not BLENDERS, reason="BLENDER_MIN and BLENDER_LATEST aren't set")
 
 
-# The probe vendors this repository as its common package, the way every add-on mounts it.
+# The probe carries this repository as its `common` package, as every add-on does.
 def build_probe(directory: Path) -> Path:
     archive = directory / f"{EXTENSION_ID}.zip"
 
@@ -80,7 +80,6 @@ def build_probe(directory: Path) -> Path:
     return archive
 
 
-# Installs the probe into a throwaway profile, enables it, then runs the script in the background.
 def run_probe(blender: str, directory: Path, script: str) -> subprocess.CompletedProcess[str]:
     environment = {**os.environ, "BLENDER_USER_RESOURCES": str(directory / "profile")}
     install = ["--factory-startup", "--command", "extension", "install-file", "--repo", REPOSITORY]
@@ -307,12 +306,13 @@ def report(label):
 other = WINDOW_MANAGER.keyconfigs.addon.keymaps["Object Mode"].keymap_items.new("wm.call_menu", "F8", "PRESS")
 other.properties.name = "VIEW3D_MT_add"
 report("ENABLED")
-# Blender 4.5 drops the changes to a binding of the add-on's own operator when it's switched off, so this edits the
-# binding of a built-in one.
+# In Blender 4.5, disabling the add-on loses the user's changes to bindings of the add-on's own operators, so this
+# edits the binding of a built-in operator instead.
 edited = keymaps.user_keymap_item(BINDINGS[1])
 edited.type = "F9"
 edited.active = False
-# Blender records the user's changes when it updates the keyconfigs, which it does on every event in a session.
+# Blender only records the user's changes when the keyconfigs are updated. A running session does this on every
+# event, so the script updates them by hand.
 WINDOW_MANAGER.keyconfigs.update()
 addon_utils.disable(MODULE, default_set=False)
 report("DISABLED")

@@ -42,8 +42,6 @@ def group_order(group: ModuleType) -> int:
     return getattr(group, "ORDER", DEFAULT_ORDER)
 
 
-# Every loose module in a group is discovered rather than listed by hand, so no list can fall out of date.
-# Each one comes back after the siblings it imports from, so a reload never leaves it holding a stale binding.
 def discover_registerables(package_path: Iterable[str], package_name: str) -> list[ModuleType]:
     registerables = [
         importlib.import_module(f".{module_info.name}", package_name)
@@ -75,13 +73,16 @@ def sibling_imports(module: ModuleType, sibling_names: Iterable[str]) -> set[str
     return imports
 
 
+# Each module is placed after the siblings it imports from, so that a
+# reload never leaves a module with a stale reference to a sibling.
 def sort_by_sibling_imports(modules: Sequence[ModuleType]) -> list[ModuleType]:
     leaves = {module.__name__.rpartition(".")[2]: module for module in modules}
     dependencies = {name: sibling_imports(module, leaves) for name, module in leaves.items()}
     ordered: list[str] = []
     remaining = sorted(leaves)
 
-    # An import cycle has no module whose siblings are all placed, so it falls back to alphabetical order.
+    # If modules import each other in a cycle, none of them has all its siblings
+    # placed, so the first remaining module in alphabetical order is placed next.
     while remaining:
         name = next((candidate for candidate in remaining if dependencies[candidate] <= set(ordered)), remaining[0])
         remaining.remove(name)
@@ -114,8 +115,8 @@ def unregister_registerables(registerables: Sequence[ModuleType]) -> None:
         _log_registerable("Unregistered", registerable)
 
 
-# Each group is reloaded only once the groups before it have registered, so a module that imports a value
-# by name, such as NATIVE_AVAILABLE, sees what those groups set rather than what they held at import.
+# Each group is reloaded only after the groups before it have registered, so a module that imports
+# a value by name, such as `NATIVE_AVAILABLE`, gets the value those groups set during registration.
 def register_groups(groups: Sequence[ModuleType]) -> None:
     if is_debug():
         host.log("Group load order:")
@@ -125,8 +126,8 @@ def register_groups(groups: Sequence[ModuleType]) -> None:
 
     registered: list[ModuleType] = []
 
-    # The add-on only works as a whole, so a group that fails stops registration. Everything
-    # registered before it is unwound, and the error is raised again for Blender to report.
+    # The add-on cannot work with only some of its groups loaded, so registration stops if any one fails.
+    # Every registered group so far is then unregistered, and the error is raised again for Blender to report.
     for group in groups:
         try:
             importlib.reload(group)
@@ -141,7 +142,7 @@ def register_groups(groups: Sequence[ModuleType]) -> None:
         registered.append(group)
 
 
-# Teardown never stops part way: a group that fails is logged and skipped, so every other group still comes down.
+# If a group fails to unregister, the error is logged and the remaining groups are still unregistered.
 def unregister_groups(groups: Sequence[ModuleType]) -> None:
     for group in reversed(groups):
         try:
@@ -169,7 +170,8 @@ def _log_registerable(action: str, registerable: ModuleType) -> None:
 
     description = registerable.__name__
 
-    # Imported classes, such as a shared base, show up in vars() too, so only classes defined here are listed.
+    # `vars()` also includes imported classes, such as a shared base
+    # class, so only the classes defined in the module are listed.
     for value in vars(registerable).values():
         if not isinstance(value, type) or value.__module__ != registerable.__name__:
             continue

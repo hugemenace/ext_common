@@ -28,7 +28,7 @@ FILE_SUFFIX = "_preferences.json"
 TEMPORARY_SUFFIX = ".tmp"
 JSON_INDENT = 2
 
-# Changes that land within this many seconds of each other are written to the file together.
+# Changes made within this many seconds of each other are written to the file together.
 SAVE_DELAY = 0.5
 
 BASE_PROPERTIES = frozenset({"rna_type", "bl_idname", "name"})
@@ -41,7 +41,7 @@ SAVED_PROPERTIES = (
 
 class PreviousName(NamedTuple):
     name: str
-    # An enum's items in earlier versions, in their earlier order, each mapped to the item it is now.
+    # This maps each of an enum's items in an earlier version to the item it is now, in the earlier order.
     items: Mapping[str, str] | None = None
 
 
@@ -62,7 +62,8 @@ class PreferenceStore:
         self.previous_sections = tuple(previous_sections)
         self._annotations: dict[str, Any] = {}
         self._loading = False
-        # Blender's timers are matched by identity, so the same bound method is registered and unregistered.
+        # Blender matches timers by identity, so one bound method is
+        # stored and used to both register and unregister the timer.
         self._timer = self.save
 
     def path(self) -> Path:
@@ -89,7 +90,7 @@ class PreferenceStore:
         data[SECTION] = {prop.identifier: _plain(getattr(preferences, prop.identifier)) for prop in _saved(preferences)}
         self._write(data)
 
-    # Each saved property is rebuilt with an update callback that saves, after running the add-on's own callback.
+    # Each saved property is rebuilt with an update callback that runs the add-on's own callback, then schedules a save.
     def _chained(self, annotation: DeferredProperty) -> DeferredProperty:
         if getattr(annotation, "function", None) not in SAVED_PROPERTIES:
             return annotation
@@ -116,7 +117,8 @@ class PreferenceStore:
         if not bpy.app.timers.is_registered(self._timer):
             bpy.app.timers.register(self._timer, first_interval=SAVE_DELAY, persistent=True)
 
-    # The file wins over the values Blender kept. Without a preferences section, the current values are captured.
+    # The values in the file replace the values that Blender kept. If the file has no preferences
+    # section, any values stored by earlier versions are captured, and then everything is saved.
     def _load(self) -> None:
         preferences = get_preferences(self.kind)
         data = self._read()
@@ -140,7 +142,8 @@ class PreferenceStore:
             if prop.identifier in values:
                 _set(preferences, prop, values[prop.identifier])
 
-    # Earlier versions kept some values under other names: in raw properties Blender still holds, or in other sections.
+    # Earlier versions stored some values under other names, either in the raw
+    # properties that Blender still holds or in other sections of the file.
     def _capture(self, preferences: AddonPreferences, data: Mapping[str, Any]) -> None:
         sections = [data[name] for name in self.previous_sections if isinstance(data.get(name), dict)]
         raw = _raw_properties(preferences)
@@ -170,7 +173,8 @@ class PreferenceStore:
 
         return data if isinstance(data, dict) else {}
 
-    # Written beside the file then renamed over it, so a crash part way through leaves the old file whole.
+    # The data is written to a temporary file that then replaces the
+    # real one, so a crash part way through leaves the old file intact.
     def _write(self, data: Mapping[str, Any]) -> None:
         path = self.path()
         temporary = path.with_name(path.name + TEMPORARY_SUFFIX)
@@ -201,7 +205,8 @@ def _plain(value: Any) -> Any:
     return [_plain(element) for element in value]
 
 
-# A value that no longer fits, such as a removed enum item or the wrong type, is skipped and the property keeps its own.
+# If a value no longer fits the property, such as a removed enum item or a value of
+# the wrong type, the value is skipped and the property keeps its current value.
 def _set(preferences: AddonPreferences, prop: Property, value: Any) -> None:
     if isinstance(prop, EnumProperty) and prop.is_enum_flag and isinstance(value, list):
         value = set(value)
@@ -222,7 +227,8 @@ def _renamed_items(value: Any, previous: PreviousName | None) -> Any:
     return previous.items.get(value, value)
 
 
-# Blender 5.0 moved the stored values of the add-on's own properties out of its ID properties and into these.
+# Blender 5.0 moved the stored values of the add-on's properties
+# from its ID properties into `bl_system_properties_get()`.
 def _raw_properties(preferences: AddonPreferences) -> Any:
     if hasattr(preferences, "bl_system_properties_get"):
         return getattr(preferences, "bl_system_properties_get")()
@@ -230,8 +236,8 @@ def _raw_properties(preferences: AddonPreferences) -> Any:
     return preferences
 
 
-# Blender keeps an enum as the item's value, which is its index unless the items say otherwise,
-# and a multi-select enum as a bitmask of those values. Booleans are kept as 0 or 1.
+# Blender stores an enum as its item's value, which is the item's index unless the items set their
+# own values. A multi-select enum is stored as a bitmask of those values, and a boolean as 0 or 1.
 def _from_raw(prop: Property, raw: Any, previous: PreviousName) -> Any:
     if isinstance(prop, EnumProperty):
         items = list(previous.items.values()) if previous.items is not None else None

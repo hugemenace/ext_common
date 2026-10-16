@@ -25,7 +25,7 @@ class FakeOperator:
         cls.messages.append(message)
 
 
-# The checks only read attributes, so plain namespaces stand in for Blender's types.
+# The checks only read attributes, so plain namespaces are used in place of Blender's types.
 OPERATOR: Any = FakeOperator
 
 

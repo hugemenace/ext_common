@@ -62,6 +62,19 @@ def show(label):
     print(label, current.mode, sorted(current.flags), current.label, current.count)
 """
 
+COMMON = f"bl_ext.{REPOSITORY}.{EXTENSION_ID}.common"
+
+# `rounded` rounds each value and turns negative zero into zero, so the expected lines stay readable.
+GEOMETRY = """
+import bmesh
+
+from mathutils import Matrix, Quaternion, Vector
+
+
+def rounded(vector):
+    return tuple(round(value, 4) + 0.0 for value in vector)
+"""
+
 needs_blender = pytest.mark.skipif(not BLENDERS, reason="BLENDER_MIN and BLENDER_LATEST aren't set")
 
 
@@ -367,3 +380,75 @@ print("OTHER", ui.credits({{"license": ["SPDX:MIT"]}}))
     assert "REENABLED False" in completed.stdout
     assert f"ABOUT Exercises the shared runtime code inside Blender {credits}" in completed.stdout
     assert "OTHER ['Released under the MIT']" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_the_plane_circle_and_polygon_helpers_give_the_worked_answers(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from math import pi
+from {COMMON} import planes, circles, polygons, view_space, arrangements
+
+plane = planes.plane_from_matrix(Matrix.Translation((1.0, 2.0, 3.0)))
+print("PLANE", rounded(plane.origin), rounded(plane.normal), rounded(plane.tangent))
+print("BITANGENT", rounded(planes.plane_bitangent(plane)))
+print("PROJECTED", rounded(planes.project_onto_plane(plane, Vector((5.0, 5.0, 9.0)))))
+down, up, across = Vector((0.0, 0.0, -1.0)), Vector((0.0, 0.0, 1.0)), Vector((1.0, 0.0, 0.0))
+hits = [planes.ray_plane_intersection(plane, Vector((0.0, 0.0, 10.0)), direction) for direction in (down, up, across)]
+print("RAYS", [None if hit is None else rounded(hit) for hit in hits])
+print("OFFSET", rounded(planes.offset_plane(plane, 2.0).origin))
+rotated = planes.rotate_plane(plane, across, pi / 2)
+print("ROTATED", rounded(rotated.normal), rounded(rotated.tangent), rounded(planes.plane_rotation(plane)))
+facing = planes.plane_facing_view(Vector(), Quaternion(across, pi / 2))
+print("FACING", rounded(facing.normal), rounded(facing.tangent))
+three = planes.plane_from_three_points(Vector(), across, Vector((0.0, 1.0, 0.0)), down)
+collinear = planes.plane_from_three_points(Vector(), across, across * 2, down)
+print("THREE", rounded(three.origin), rounded(three.normal), collinear)
+
+print("CIRCUMCENTER", rounded(circles.circumcenter(across, Vector((0.0, 1.0, 0.0)), -across)))
+print("CIRCLE", rounded(circles.circle_point(Vector(), across, up, 2.0, pi / 2)))
+
+square = [Vector(point) for point in ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0))]
+top = Quaternion()
+print("LEADING", view_space.leading_point(square, top), round(view_space.leading_score(square[1], top), 4))
+print("WINDING", view_space.winds_counter_clockwise(square, top), view_space.winds_counter_clockwise(square[::-1], top))
+
+
+def inside_l(point):
+    return (0 <= point.x <= 1 and 0 <= point.y <= 4) or (0 <= point.x <= 4 and 0 <= point.y <= 1)
+
+
+# The average of an L shape's corners lies outside the shape, so the centre on the plane must be a different point.
+outline = [Vector(point) for point in ((0, 0, 0), (4, 0, 0), (4, 1, 0), (1, 1, 0), (1, 4, 0), (0, 4, 0))]
+center = polygons.polygon_center_on_plane(outline, Vector(), up)
+median = sum(outline, Vector()) / len(outline)
+print("CENTER", inside_l(center), inside_l(median), round(center.z, 4) + 0.0)
+print("SHORT", polygons.polygon_center_on_plane(outline[:2], Vector(), up))
+
+corners = [Vector(point) for point in ((0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 2, 0))]
+edges = [*arrangements.loop_pairs(range(4)), (0, 2), (1, 3)]
+axes = (across, Vector((0.0, 1.0, 0.0)))
+filled = arrangements.resolve_arrangement(corners, edges, axes, 1.0, True)
+print("FILLED", len(filled.points), rounded(filled.points[-1]), len(filled.edges), [len(face) for face in filled.faces])
+lines = arrangements.resolve_arrangement(corners, edges, axes, 1.0, False)
+print("LINES", len(lines.points), len(lines.edges), lines.faces, arrangements.loop_pairs([0, 1, 2]))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, GEOMETRY + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "PLANE (1.0, 2.0, 3.0) (0.0, 0.0, 1.0) (1.0, 0.0, 0.0)" in completed.stdout
+    assert "BITANGENT (0.0, 1.0, 0.0)" in completed.stdout
+    assert "PROJECTED (5.0, 5.0, 3.0)" in completed.stdout
+    assert "RAYS [(0.0, 0.0, 3.0), None, None]" in completed.stdout
+    assert "OFFSET (1.0, 2.0, 5.0)" in completed.stdout
+    assert "ROTATED (0.0, -1.0, 0.0) (1.0, 0.0, 0.0) (1.0, 0.0, 0.0, 0.0)" in completed.stdout
+    assert "FACING (0.0, -1.0, 0.0) (1.0, 0.0, 0.0)" in completed.stdout
+    assert "THREE (0.3333, 0.3333, 0.0) (0.0, 0.0, -1.0) None" in completed.stdout
+    assert "CIRCUMCENTER (0.0, 0.0, 0.0)" in completed.stdout
+    assert "CIRCLE (0.0, 2.0, 0.0)" in completed.stdout
+    assert "LEADING 3 1.0" in completed.stdout
+    assert "WINDING True False" in completed.stdout
+    assert "CENTER True False 0.0" in completed.stdout
+    assert "SHORT None" in completed.stdout
+    assert "FILLED 5 (1.0, 1.0, 0.0) 8 [3, 3, 3, 3]" in completed.stdout
+    assert "LINES 5 8 () [(0, 1), (1, 2), (2, 0)]" in completed.stdout

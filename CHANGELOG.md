@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 — 2026-10-17
+
+### Features
+
+- Add flat numpy readers for mesh data and temporary evaluated meshes
+- Add image pixel and data image helpers
+- Add non-uniform scale and single-object selection helpers
+- Add phase profiling and peak memory
+- Add the any-selected-mesh poll check and bundle
+
 ## 1.1.1 — 2026-10-17
 
 Maintenance release.

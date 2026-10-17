@@ -12,7 +12,8 @@
 import bpy
 
 from typing import Optional
-from collections.abc import Sequence
+from contextlib import contextmanager
+from collections.abc import Generator, Sequence
 from mathutils import Matrix, Quaternion, Vector
 from bpy.types import Collection, Context, ID, Object
 
@@ -23,6 +24,10 @@ from .polling import ctx_selected_objects
 ROTATION_TOLERANCE = 0.001
 
 SCALE_TOLERANCE = 0.0001
+
+# The scales of the axes can differ by this fraction of the largest scale,
+# or of 1 if every scale is smaller, before the scale counts as non-uniform.
+NON_UNIFORM_SCALE_TOLERANCE = 0.0001
 
 
 def remove_object(obj: Object) -> None:
@@ -104,6 +109,27 @@ def select_only(context: Context, objects: list[Object]) -> None:
     view_layer.objects.active = objects[0] if objects else None
 
 
+# The selection and the active object are restored when the block ends, even if the block raises an error.
+@contextmanager
+def selected_alone(context: Context, obj: Object) -> Generator[None]:
+    view_layer = context.view_layer
+    assert view_layer is not None
+    selection = ctx_selected_objects(context)
+    active = view_layer.objects.active
+
+    try:
+        select_only(context, [obj])
+
+        yield
+    finally:
+        obj.select_set(obj in selection)
+
+        for other in selection:
+            other.select_set(True)
+
+        view_layer.objects.active = active
+
+
 def aligned_matrix(matrix: Matrix, location: Vector, rotation: Optional[Quaternion] = None) -> Matrix:
     _, original_rotation, scale = matrix.decompose()
 
@@ -124,6 +150,13 @@ def has_unapplied_scale(obj: Object) -> bool:
     _, _, scale = obj.matrix_basis.decompose()
 
     return any(abs(axis - 1.0) > SCALE_TOLERANCE for axis in scale)
+
+
+# The world matrix is used, so a parent's scale counts too.
+def has_non_uniform_scale(obj: Object) -> bool:
+    scale = [abs(axis) for axis in obj.matrix_world.to_scale()]
+
+    return max(scale) - min(scale) > NON_UNIFORM_SCALE_TOLERANCE * max(max(scale), 1.0)
 
 
 def has_unapplied_rotation(obj: Object) -> bool:

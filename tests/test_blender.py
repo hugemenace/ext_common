@@ -1064,3 +1064,36 @@ print("CLEARED", float(images.read_pixels(target).max()), images.is_in_blend_fil
     assert "KEPT True True //Map.png True" in completed.stdout
     assert "WRITTEN 1.0" in completed.stdout
     assert "CLEARED 0.0 True" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_objects_report_non_uniform_scale_and_select_one_alone(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from {COMMON} import objects
+
+context = bpy.context
+cube = bpy.data.objects["Cube"]
+light = bpy.data.objects["Light"]
+
+for scale in ((1.0, 1.0, 1.0), (2.0, 1.0, 1.0), (-1.0, 1.0, 1.0)):
+    cube.scale = scale
+    context.view_layer.update()
+    print("SCALE", scale, objects.has_non_uniform_scale(cube))
+
+objects.select_only(context, [cube, light])
+context.view_layer.objects.active = light
+
+with objects.selected_alone(context, cube):
+    print("ALONE", [obj.name for obj in context.selected_objects], context.view_layer.objects.active.name)
+
+print("RESTORED", sorted(obj.name for obj in context.selected_objects), context.view_layer.objects.active.name)
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "SCALE (1.0, 1.0, 1.0) False" in completed.stdout
+    assert "SCALE (2.0, 1.0, 1.0) True" in completed.stdout
+    assert "SCALE (-1.0, 1.0, 1.0) False" in completed.stdout
+    assert "ALONE ['Cube'] Cube" in completed.stdout
+    assert "RESTORED ['Cube', 'Light'] Light" in completed.stdout

@@ -1035,3 +1035,32 @@ print("TRIANGULATED", meshes.untriangulated_names([cube], depsgraph))
     assert "TIMED ['start', 'end', 'body']" in completed.stdout
     assert "UNTRIANGULATED ['Cube']" in completed.stdout
     assert "TRIANGULATED []" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_data_images_are_written_kept_in_the_file_and_cleared(tmp_path: Path, variable: str) -> None:
+    script = f"""
+import numpy as np
+
+from {COMMON} import images
+
+image = images.create_data_image("Map", 4, 2, 0.5)
+values = images.read_data_values(image)
+print("DATA", images.image_size(image), len(values), round(float(values.mean()), 2), image.colorspace_settings.name)
+print("KEPT", image.use_fake_user, image.packed_file is not None, image.filepath_raw, images.is_in_blend_file(image))
+images.write_data_values(image, np.ones(8, dtype=np.float32))
+print("WRITTEN", round(float(images.read_data_values(image).min()), 2))
+
+target = bpy.data.images.new("Target", 2, 2, alpha=True, float_buffer=True)
+target.pixels.foreach_set(np.ones(16, dtype=np.float32))
+images.clear_pixels(target)
+print("CLEARED", float(images.read_pixels(target).max()), images.is_in_blend_file(target))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "DATA (4, 2) 8 0.5 Non-Color" in completed.stdout
+    assert "KEPT True True //Map.png True" in completed.stdout
+    assert "WRITTEN 1.0" in completed.stdout
+    assert "CLEARED 0.0 True" in completed.stdout

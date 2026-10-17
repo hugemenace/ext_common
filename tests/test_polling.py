@@ -202,3 +202,14 @@ def test_other_selected_object_is_the_one_not_active() -> None:
     active, other = make_object(), make_object()
 
     assert polling.ctx_other_selected_object(selecting(active, other, active=active)) is other
+
+
+def test_any_selected_of_type_needs_only_one_match(messages: list[str]) -> None:
+    mixed = selecting(make_object("LIGHT"), make_object())
+
+    assert polling.ctx_any_selected_of_type(mixed)
+    assert not polling.ctx_any_selected_of_type(selecting(make_object("LIGHT")))
+    assert not polling.ctx_any_selected_of_type(make_context(selected_objects=None))
+    assert polling.poll_with_message(OPERATOR, mixed, *polling.ANY_SELECTED_MESH)
+    assert not polling.poll_with_message(OPERATOR, selecting(make_object("CURVE")), *polling.ANY_SELECTED_MESH)
+    assert messages == ["Select at least one mesh"]

@@ -152,6 +152,10 @@ def ctx_all_selected_of_type(context: Context, types: Sequence[str] = ("MESH",))
     return bool(selected) and all(obj.type in types for obj in selected)
 
 
+def ctx_any_selected_of_type(context: Context, types: Sequence[str] = ("MESH",)) -> bool:
+    return any(obj.type in types for obj in context.selected_objects or ())
+
+
 def ctx_any_selected_object_has_data(context: Context) -> bool:
     return any(obj.data is not None for obj in context.selected_objects or ())
 
@@ -286,6 +290,11 @@ SELECTED_OBJECTS: tuple[Check, ...] = (
 SELECTED_OBJECT_DATA: tuple[Check, ...] = (
     *SELECTED_OBJECTS,
     (ctx_any_selected_object_has_data, "The selected objects carry no data"),
+)
+
+ANY_SELECTED_MESH: tuple[Check, ...] = (
+    *IN_OBJECT_MODE,
+    ((ctx_any_selected_of_type, ("MESH",)), "Select at least one mesh"),
 )
 
 SELECTED_MESHES: tuple[Check, ...] = (

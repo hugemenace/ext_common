@@ -39,8 +39,9 @@ ext_common/
 ├── arrangements.py       splits crossing edges where they meet and fills the faces they enclose
 ├── units.py              formats and parses lengths and angles in the scene's units
 ├── drawing.py            GPU drawing for viewport overlays: points, lines, discs, fills, rounded rectangles
-├── meshes.py             mesh access, edit-mode selections, vertex coordinates and edge marks
-├── objects.py            creates, parents, aligns, measures, duplicates and removes objects
+├── meshes.py             mesh access, temporary evaluated meshes, UV maps, edit-mode selections, edge marks
+├── mesh_arrays.py        triangles, world-space vectors, UVs and attributes as flat numpy arrays
+├── objects.py            creates, parents, aligns, measures, selects, duplicates and removes objects
 ├── attributes.py         mesh domains, and named attributes read and written in edit mode
 ├── vertex_groups.py      vertex group weights read and written in edit mode
 ├── materials.py          viewport and shader colours, object and face materials
@@ -50,6 +51,8 @@ ext_common/
 ├── node_groups.py        Geometry Nodes modifier inputs across Blender versions
 ├── picking.py            the face, edge or vertex under the cursor
 ├── elements.py           the centre, plane and radius of a picked face, edge or vertex
+├── images.py             image pixels as numpy arrays, data images, and keeping generated images in the file
+├── profiling.py          phase timings and peak memory for long operations
 ├── viewports.py          the 3D view's region, overlays and shading, and a stash that outlives the session
 ├── __init__.py           banner only; each module is imported on its own
 ├── ext.toml              name, tagline, year and banner (there is no manifest), blender_tests
@@ -74,7 +77,7 @@ ext_common/
 
 ## Testing
 
-- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators` and `polling`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
+- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators`, `polling` and `profiling`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
 - **The Blender tests** in `test_blender.py` cover the rest.
   - `run_probe` zips `tests/addon/` with this repository's modules as its `common/`, installs it into a throwaway profile, enables it, and runs a script in the background.
   - The tests print labelled lines and assert on them.

@@ -23,6 +23,8 @@ The add-ons behave the same way, and a fix here reaches all of them. It's for de
 - **Error reporting:** `errors` prints the traceback and shows a popup with a link to the add-on's support page.
 - **Geometry:** `planes`, `circles`, `polygons`, `arrangements` and `view_space` hold the maths behind interactive modelling tools. That covers planes from a face, edge, vertex or the view, the visual centre of a polygon, and splitting crossing edges into faces.
 - **Meshes and objects:** `meshes`, `attributes`, `vertex_groups` and `materials` read and write edit-mode selections, attributes, weights and materials. `objects`, `modifiers`, `booleans`, `lattices` and `node_groups` create and arrange objects, and build modifier stacks that behave the same on every supported Blender version.
+- **Mesh data for native code:** `mesh_arrays` reads triangles, world-space positions, normals and tangents, UVs, UV pins and selection, and attributes as flat numpy arrays, ready to pass to a native module. `images` reads and writes image pixels the same way, and keeps generated images inside the .blend file.
+- **Profiling:** `profiling` times named phases of a long operation and reports the process's peak memory.
 - **Interaction:** `picking` finds the face, edge or vertex under the cursor, and `elements` gives its centre and plane. `units` shows and reads values in the scene's units, `drawing` draws viewport overlays, and `viewports` hides and restores the 3D view's overlays and shading.
 - **Helpers:** `preferences.get_preferences` returns the add-on's typed preferences, `operators.OperatorResult` types operator return values, and `host` holds the add-on's details.
 

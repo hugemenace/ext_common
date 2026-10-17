@@ -949,3 +949,89 @@ print("UNSTASHED", viewports.shading_state(area, fields) == state, *unstashed)
     assert "OVERLAYS {'show_overlays': True} {'show_overlays': False}" in completed.stdout
     assert "SHADING WIREFRAME True" in completed.stdout
     assert "UNSTASHED True None False" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_mesh_arrays_and_temporary_meshes_read_the_default_cube(tmp_path: Path, variable: str) -> None:
+    script = f"""
+import numpy as np
+
+from {COMMON} import meshes, mesh_arrays
+
+context = bpy.context
+cube = bpy.data.objects["Cube"]
+
+corners, vertices, polygons = mesh_arrays.loop_triangles(cube.data)
+print("TRIANGLES", len(corners), len(vertices), len(polygons), int(polygons.max()))
+print("REVERSED", mesh_arrays.reversed_winding(np.array([0, 1, 2, 3, 4, 5], dtype=np.int32)).tolist())
+uv_layer = meshes.resolve_uv_layer(cube.data, "")
+print("UV", uv_layer.name, meshes.resolve_uv_layer(cube.data, "Missing"), len(mesh_arrays.corner_uvs(uv_layer)))
+pins = mesh_arrays.corner_pins(cube.data, uv_layer)
+selection = mesh_arrays.corner_selection(cube.data, uv_layer)
+print("FLAGS", len(pins), pins.dtype, bool(pins.any()), len(selection), selection.dtype)
+
+cube.location = (1.0, 0.0, 0.0)
+cube.scale = (2.0, 1.0, 1.0)
+context.view_layer.update()
+positions = mesh_arrays.world_positions(cube.data, cube.matrix_world).reshape(-1, 3)
+print("POSITIONS", rounded(positions.mean(axis=0).tolist()), rounded(positions.max(axis=0).tolist()))
+normals = mesh_arrays.world_normals(cube.data, cube.matrix_world).reshape(-1, 3)
+print("NORMALS", len(normals), round(float(np.linalg.norm(normals, axis=1).min()), 4))
+tangents, signs = mesh_arrays.world_tangents(cube.data, cube.matrix_world, uv_layer.name)
+print("TANGENTS", len(tangents), len(signs), float(signs.sum()))
+cube.scale = (-1.0, 1.0, 1.0)
+context.view_layer.update()
+_, mirrored = mesh_arrays.world_tangents(cube.data, cube.matrix_world, uv_layer.name)
+print("MIRRORED", float(mirrored.sum()))
+
+weight = cube.data.attributes.new("weight", "FLOAT", "POINT")
+weight.data.foreach_set("value", np.full(8, 0.25, dtype=np.float32))
+cube.data.attributes.new("turn", "QUATERNION", "POINT")
+rgba, on_corners = mesh_arrays.read_attribute_rgba(cube.data, "weight")
+print("WEIGHT", rgba[:4].tolist(), len(rgba), on_corners)
+uvs, uvs_on_corners = mesh_arrays.read_attribute_rgba(cube.data, uv_layer.name)
+print("UVS", len(uvs), uvs_on_corners, float(uvs.reshape(-1, 4)[:, 2:].min()))
+print("READABLE", mesh_arrays.attribute_is_readable(cube.data, "turn"), mesh_arrays.read_attribute_rgba(cube.data, ""))
+
+timed = []
+
+
+class Timer:
+    def __enter__(self):
+        timed.append("start")
+
+    def __exit__(self, *exception):
+        timed.append("end")
+
+
+depsgraph = context.evaluated_depsgraph_get()
+
+with meshes.temporary_mesh(cube, depsgraph, Timer()) as mesh:
+    timed.append("body")
+    print("TEMPORARY", len(mesh.loops), mesh.name in bpy.data.meshes)
+
+print("TIMED", timed)
+print("UNTRIANGULATED", meshes.untriangulated_names([cube], depsgraph))
+cube.modifiers.new("Triangulate", "TRIANGULATE")
+depsgraph = context.evaluated_depsgraph_get()
+print("TRIANGULATED", meshes.untriangulated_names([cube], depsgraph))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, GEOMETRY + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "TRIANGLES 36 36 12 5" in completed.stdout
+    assert "REVERSED [0, 2, 1, 3, 5, 4]" in completed.stdout
+    assert "UV UVMap None 48" in completed.stdout
+    assert "FLAGS 24 bool False 24 bool" in completed.stdout
+    assert "POSITIONS (1.0, 0.0, 0.0) (3.0, 1.0, 1.0)" in completed.stdout
+    assert "NORMALS 24 1.0" in completed.stdout
+    assert "TANGENTS 72 24 24.0" in completed.stdout
+    assert "MIRRORED -24.0" in completed.stdout
+    assert "WEIGHT [0.25, 0.25, 0.25, 1.0] 32 False" in completed.stdout
+    assert "UVS 96 True 1.0" in completed.stdout
+    assert "READABLE False (None, False)" in completed.stdout
+    assert "TEMPORARY 24 True" in completed.stdout
+    assert "TIMED ['start', 'end', 'body']" in completed.stdout
+    assert "UNTRIANGULATED ['Cube']" in completed.stdout
+    assert "TRIANGULATED []" in completed.stdout

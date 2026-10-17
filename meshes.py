@@ -15,8 +15,9 @@ import bmesh
 from bmesh.types import BMVert
 from typing import Any, Optional
 from mathutils import Matrix, Vector
-from bpy.types import Depsgraph, Mesh, Object
-from collections.abc import Iterable, Sequence
+from collections.abc import Generator, Iterable, Sequence
+from bpy.types import Depsgraph, Mesh, MeshUVLoopLayer, Object
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 
 
 # This matches the default distance of Blender's Merge by Distance.
@@ -35,6 +36,45 @@ def evaluated_mesh(depsgraph: Depsgraph, obj: Object) -> Optional[Mesh]:
     data = obj.evaluated_get(depsgraph).data
 
     return data if isinstance(data, Mesh) else None
+
+
+# `to_mesh` applies every modifier, and for a dense mesh that is most of the time taken. So `timer`,
+# if given, wraps only that step. The mesh is temporary, and it is freed when the block ends.
+@contextmanager
+def temporary_mesh(
+    obj: Object,
+    depsgraph: Depsgraph,
+    timer: AbstractContextManager[object] | None = None,
+) -> Generator[Mesh]:
+    evaluated = obj.evaluated_get(depsgraph)
+
+    with timer if timer is not None else nullcontext():
+        mesh = evaluated.to_mesh()
+
+    try:
+        yield mesh
+    finally:
+        evaluated.to_mesh_clear()
+
+
+# The object's evaluated mesh is checked, so a Triangulate modifier counts as triangulated.
+def untriangulated_names(objects: Sequence[Object], depsgraph: Depsgraph) -> list[str]:
+    names: list[str] = []
+
+    for obj in objects:
+        with temporary_mesh(obj, depsgraph) as mesh:
+            if len(mesh.loops) != len(mesh.polygons) * 3:
+                names.append(obj.name)
+
+    return names
+
+
+# An empty name means the active UV map.
+def resolve_uv_layer(mesh: Mesh, name: str) -> Optional[MeshUVLoopLayer]:
+    if name:
+        return mesh.uv_layers.get(name)
+
+    return mesh.uv_layers.active
 
 
 # The mesh is not in edit mode, so this builds a `bmesh` of its own instead of using the edit-mode one.

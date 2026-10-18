@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 — 2026-10-18
+
+### Features
+
+- Add a mixin for a modal operator's progress bar, timer and status text
+
 ## 1.3.0 — 2026-10-18
 
 ### Features

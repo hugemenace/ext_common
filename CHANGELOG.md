@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-10-18
+
+### Features
+
+- Allow a poll check's message to be built from the context
+
 ## 1.2.0 — 2026-10-17
 
 ### Features

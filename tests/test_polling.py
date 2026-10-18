@@ -83,6 +83,16 @@ def test_poll_with_message_reports_the_first_failing_check(messages: list[str]) 
     assert messages == ["two objects"]
 
 
+def test_poll_with_message_builds_a_callable_message_from_the_context(messages: list[str]) -> None:
+    checks: tuple[polling.Check, ...] = (
+        (polling.ctx_is_object_mode, "object mode"),
+        (polling.ctx_has_no_objects_selected, lambda context: f"{len(context.selected_objects)} selected"),
+    )
+
+    assert not polling.poll_with_message(OPERATOR, selecting(make_object(), make_object()), *checks)
+    assert messages == ["2 selected"]
+
+
 def test_poll_with_message_passes_when_every_check_does(messages: list[str]) -> None:
     cube = make_object()
 

@@ -18,10 +18,12 @@ if TYPE_CHECKING:
     from bpy.types import Context, Object, Operator
 
 
-# A check pairs a predicate with the message shown if the predicate fails. A predicate is either a
-# callable that takes the context, or a tuple of a callable and the arguments that follow the context.
+# A check pairs a predicate with the message shown if the predicate fails. A predicate is either a callable that
+# takes the context, or a tuple of a callable and the arguments that follow the context. A message is either
+# text or a callable that takes the context. A callable gives a reason that is only known when the poll runs.
 Predicate = Callable[["Context"], bool] | tuple[Callable[..., bool], *tuple[Any, ...]]
-Check = tuple[Predicate, str]
+Message = str | Callable[["Context"], str]
+Check = tuple[Predicate, Message]
 
 
 # UV editing has no mode of its own in Blender. It is edit mesh mode in an Image Editor set to UV mode.
@@ -247,7 +249,7 @@ def poll_with_message(cls: type[Operator], context: Context, *checks: Check) -> 
         function, *arguments = predicate if isinstance(predicate, tuple) else (predicate,)
 
         if not function(context, *arguments):
-            cls.poll_message_set(message)
+            cls.poll_message_set(message if isinstance(message, str) else message(context))
 
             return False
 

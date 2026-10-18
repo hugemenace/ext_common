@@ -26,7 +26,7 @@ ext_common/
 ├── bootstrap.py          the add-on's entry point, the version string, the restart and reload flags
 ├── native.py             loads _native-<platform> into the add-on's native group
 ├── errors.py             the error popup with a link to the add-on's support page
-├── operators.py          OperatorResult
+├── operators.py          OperatorResult; ModalProgress, a modal operator's progress bar, timer and status text
 ├── preferences.py        get_preferences(kind)
 ├── preference_store.py   saves preferences to <id>_preferences.json and restores them
 ├── polling.py            the ctx_* checks, poll_with_message and the named bundles of checks

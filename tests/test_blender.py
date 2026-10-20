@@ -779,6 +779,131 @@ print("LEFT", left, vertex_groups.remove_all_vertex_groups(cube), cube.vertex_gr
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_edit_mode_finds_active_elements_edge_marks_groups_and_loops(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from {COMMON} import meshes, edges
+
+
+def indices(elements):
+    return sorted(element.index for element in elements)
+
+
+cube = bpy.data.objects["Cube"]
+bpy.ops.object.mode_set(mode="EDIT")
+bpy.ops.mesh.select_all(action="SELECT")
+bm = meshes.edit_bmesh(cube)
+print("ACTIVE", meshes.active_vertex(bm).index, meshes.active_edge(bm).index, meshes.active_face(bm).index)
+bm.select_history.add(bm.verts[2])
+bm.select_history.add(bm.faces[1])
+print("HISTORY", meshes.active_vertex(bm).index, meshes.active_edge(bm).index, meshes.active_face(bm).index)
+bm.select_history.clear()
+
+for element in (*bm.verts, *bm.edges, *bm.faces):
+    element.select = False
+
+print("NONE", meshes.active_vertex(bm), meshes.active_edge(bm), meshes.active_face(bm))
+
+# Adding a layer replaces the mesh's elements, so the edges are collected after it.
+crease = bm.edges.layers.float.new("crease_edge")
+top = [edge for edge in bm.edges if all(vert.co.z > 0 for vert in edge.verts)]
+bottom = [edge for edge in bm.edges if all(vert.co.z < 0 for vert in edge.verts)]
+chain = [bottom[0], next(edge for edge in bottom[1:] if set(edge.verts) & set(bottom[0].verts))]
+
+for edge in (*top, *chain):
+    edge.select = True
+
+groups = edges.selected_edge_groups([chain[0], top[0]])
+print("GROUPS", [indices(group) for group in groups], indices(top), indices(chain))
+print("ENDS", indices(edges.group_end_edges(groups)), groups[0][0].index, groups[1][0].index)
+print("LOOPS", indices(edges.closed_loop_edges([*top, *chain])), indices(edges.closed_loop_edges(chain)))
+print("ANGLE", round(edges.edge_face_angle(top[0]), 4), round(edges.edge_face_angle(top[0], absolute=True), 4))
+
+top[0].seam = True
+top[1].smooth = False
+top[2][crease] = 0.5
+print("MARKS", *(sorted(edges.edge_marks(bm, edge)) for edge in top))
+print("VALUES", [edges.edge_mark_value(bm, top[2], mark) for mark in edges.EDGE_MARKS])
+
+bpy.ops.object.mode_set(mode="OBJECT")
+bpy.ops.mesh.primitive_plane_add()
+bpy.ops.object.mode_set(mode="EDIT")
+print("OPEN", edges.edge_face_angle(meshes.edit_bmesh(bpy.context.object).edges[0]))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, GEOMETRY + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "ACTIVE 7 11 5" in completed.stdout
+    assert "HISTORY 2 11 1" in completed.stdout
+    assert "NONE None None None" in completed.stdout
+    assert "GROUPS [[0, 1], [6, 7, 9, 10]] [6, 7, 9, 10] [0, 1]" in completed.stdout
+    assert "ENDS [0, 6] 0 6" in completed.stdout
+    assert "LOOPS [6, 7, 9, 10] []" in completed.stdout
+    assert "ANGLE 1.5708 1.5708" in completed.stdout
+    assert "MARKS ['SEAM'] ['SHARP'] ['CREASE'] []" in completed.stdout
+    assert "VALUES [0.5, 0.0, 0.0, 0.0]" in completed.stdout
+    assert "OPEN None" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_uv_and_pose_bone_selections_are_read_and_written_across_versions(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from {COMMON} import meshes, bones, uv_selection
+
+bpy.ops.object.select_all(action="DESELECT")
+bpy.ops.mesh.primitive_plane_add()
+plane = bpy.context.object
+bpy.ops.object.mode_set(mode="EDIT")
+bm = meshes.edit_bmesh(plane)
+uv_layer = bm.loops.layers.uv.verify()
+face = bm.faces[0]
+loop = face.loops[0]
+
+
+def selected(label, sync):
+    vertex = uv_selection.is_uv_vertex_selected(loop, uv_layer, sync)
+    edge = uv_selection.is_uv_edge_selected(loop, uv_layer, sync)
+    whole = uv_selection.is_uv_face_selected(face, uv_layer, sync)
+    print(label, sync, len(uv_selection.visible_uv_faces(bm, sync)), vertex, edge, whole)
+
+
+# A new mesh's UV selection differs between Blender versions, so only the selection that sync reads from the mesh is
+# printed before selecting.
+for sync in (False, True):
+    bpy.context.scene.tool_settings.use_uv_select_sync = sync
+    face.select_set(False)
+    in_mesh = uv_selection.is_uv_face_selected(face, uv_layer, True)
+    print("BEFORE", sync, len(uv_selection.visible_uv_faces(bm, sync)), in_mesh)
+    face.select_set(True)
+    uv_selection.select_uv_faces(bm, [face], uv_layer, sync)
+    selected("SELECTED", sync)
+
+face.select = False
+print("HIDDEN", len(uv_selection.visible_uv_faces(bm, False)), len(uv_selection.visible_uv_faces(bm, True)))
+
+bpy.ops.object.mode_set(mode="OBJECT")
+bpy.ops.object.armature_add()
+bpy.ops.object.mode_set(mode="POSE")
+pose_bone = bpy.context.object.pose.bones[0]
+bones.set_pose_bone_selected(pose_bone, False)
+print("BONE", bones.is_pose_bone_selected(pose_bone), len(bpy.context.selected_pose_bones))
+bones.set_pose_bone_selected(pose_bone, True)
+print("BONE", bones.is_pose_bone_selected(pose_bone), len(bpy.context.selected_pose_bones))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, GEOMETRY + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "BEFORE False 0 False" in completed.stdout
+    assert "SELECTED False 1 True True True" in completed.stdout
+    assert "BEFORE True 1 False" in completed.stdout
+    assert "SELECTED True 1 True True True" in completed.stdout
+    assert "HIDDEN 0 1" in completed.stdout
+    assert "BONE False 0" in completed.stdout
+    assert "BONE True 1" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_modifiers_lattices_and_node_inputs_are_added_ordered_and_read_back(tmp_path: Path, variable: str) -> None:
     script = f"""
 from {COMMON} import booleans, lattices, modifiers, node_groups

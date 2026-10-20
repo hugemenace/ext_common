@@ -39,7 +39,11 @@ ext_common/
 ├── arrangements.py       splits crossing edges where they meet and fills the faces they enclose
 ├── units.py              formats and parses lengths and angles in the scene's units
 ├── drawing.py            GPU drawing for viewport overlays: points, lines, discs, fills, rounded rectangles
-├── meshes.py             mesh access, temporary evaluated meshes, UV maps, edit-mode selections, edge marks
+├── meshes.py             mesh access, the edit-mode BMesh and its active elements, temporary evaluated meshes, UV maps,
+│                         edit-mode selections, clearing edge marks
+├── edges.py              edge marks and face angles, groups of selected edges, closed loops
+├── uv_selection.py       the UV selection read and written in edit mode, with or without sync, across Blender versions
+├── bones.py              the pose bone selection across Blender versions
 ├── mesh_arrays.py        triangles, world-space vectors, UVs and attributes as flat numpy arrays
 ├── objects.py            creates, parents, aligns, measures, selects, duplicates and removes objects
 ├── attributes.py         mesh domains, and named attributes read and written in edit mode

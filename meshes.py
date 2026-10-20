@@ -12,24 +12,58 @@
 import bpy
 import bmesh
 
-from bmesh.types import BMVert
-from typing import Any, Optional
 from mathutils import Matrix, Vector
+from typing import Any, Optional, Protocol, TypeVar
+from bmesh.types import BMEdge, BMesh, BMFace, BMVert
 from collections.abc import Generator, Iterable, Sequence
 from bpy.types import Depsgraph, Mesh, MeshUVLoopLayer, Object
 from contextlib import AbstractContextManager, contextmanager, nullcontext
+
+from .edges import MARK_LAYERS
 
 
 # This matches the default distance of Blender's Merge by Distance.
 MERGE_DISTANCE = 0.0001
 
-_EDGE_MARK_LAYERS = ("crease_edge", "bevel_weight_edge")
+Element = TypeVar("Element", BMVert, BMEdge, BMFace)
+Element_co = TypeVar("Element_co", BMVert, BMEdge, BMFace, covariant=True)
+
+
+class ElementSequence(Protocol[Element_co]):
+    def __len__(self) -> int: ...
+    def __getitem__(self, key: int, /) -> Element_co: ...
 
 
 def get_object_mesh(obj: Object) -> Mesh:
     assert isinstance(obj.data, Mesh)
 
     return obj.data
+
+
+def edit_bmesh(obj: Object, update_normals: bool = True, ensure_lookup_tables: bool = True) -> BMesh:
+    bm = bmesh.from_edit_mesh(get_object_mesh(obj))
+
+    if update_normals:
+        bm.normal_update()
+
+    if ensure_lookup_tables:
+        bm.verts.ensure_lookup_table()
+        bm.edges.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+
+    return bm
+
+
+def active_vertex(bm: BMesh) -> BMVert | None:
+    return _active_element(bm, BMVert, bm.verts)
+
+
+def active_edge(bm: BMesh) -> BMEdge | None:
+    return _active_element(bm, BMEdge, bm.edges)
+
+
+def active_face(bm: BMesh) -> BMFace | None:
+    return _active_element(bm, BMFace, bm.faces)
 
 
 def evaluated_mesh(depsgraph: Depsgraph, obj: Object) -> Optional[Mesh]:
@@ -179,10 +213,8 @@ def clear_edge_marks(obj: Object) -> int:
     mesh = get_object_mesh(obj)
     bm = bmesh.from_edit_mesh(mesh)
 
-    # Crease and bevel weight are float layers that Blender only
-    # adds when they are first used, so either layer may be missing.
     layers = bm.edges.layers.float
-    marks = [layer for name in _EDGE_MARK_LAYERS if (layer := layers.get(name)) is not None]
+    marks = [layer for name in MARK_LAYERS.values() if (layer := layers.get(name)) is not None]
     cleared = 0
 
     for edge in bm.edges:
@@ -237,6 +269,23 @@ def lifted_geometry(
             edges.append((indices[0], indices[1]))
 
     return [vert.co.copy() for vert in lifted], edges, faces
+
+
+# The active element is the most recent one of its type in the selection history. Box
+# select and select all do not add to the history, so the selected element with the highest
+# index is used instead. Reading the elements from the end needs their lookup table.
+def _active_element(bm: BMesh, kind: type[Element], elements: ElementSequence[Element]) -> Element | None:
+    # The stubs leave out iteration over the selection history, which Blender supports.
+    history_elements = list(bm.select_history)  # pyright: ignore[reportArgumentType]
+    history = (element for element in reversed(history_elements) if isinstance(element, kind))
+    active = next(history, None)
+
+    if active is not None:
+        return active
+
+    selected = (elements[index] for index in range(len(elements) - 1, -1, -1) if elements[index].select)
+
+    return next(selected, None)
 
 
 def _lift_vertex(lifted: dict[BMVert, int], vert: BMVert) -> int:

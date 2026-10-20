@@ -354,6 +354,58 @@ keymaps.register([keymaps.Binding("Missing", "wm.common_probe_say_hello", "No Su
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_bindings_on_one_operator_keep_apart_and_a_preference_switches_them(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import keymaps
+
+WINDOW_MANAGER = bpy.context.window_manager
+PIE = {{"on": False}}
+MENU = {{"name": "COMMON_PROBE_MT_main"}}
+BINDINGS = (
+    keymaps.Binding("Press", "wm.call_menu", "Object Mode", "F6", properties=MENU, active=lambda: not PIE["on"]),
+    keymaps.Binding("Twice", "wm.call_menu", "Object Mode", "F6", "DOUBLE_CLICK", properties=MENU),
+    keymaps.Binding("Shift", "wm.call_menu", "Object Mode", "F6", modifiers={{"shift": True}}, properties=MENU),
+    keymaps.Binding("Pie", "wm.call_menu_pie", "Object Mode", "F6", properties=MENU, active=lambda: PIE["on"]),
+)
+
+
+def report(label):
+    WINDOW_MANAGER.keyconfigs.update()
+
+    for binding in BINDINGS:
+        item = keymaps.user_keymap_item(binding)
+        print(label, binding.label, None if item is None else (item.type, item.value, bool(item.shift), item.active))
+
+
+keymaps.register(BINDINGS)
+report("REGISTERED")
+keymaps.user_keymap_item(BINDINGS[1]).type = "F7"
+report("MOVED")
+PIE["on"] = True
+keymaps.refresh()
+report("PIE")
+PIE["on"] = False
+keymaps.refresh()
+report("MENU")
+"""
+    completed = run_probe(os.environ[variable], tmp_path, RESTART + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "REGISTERED Press ('F6', 'PRESS', False, True)" in completed.stdout
+    assert "REGISTERED Twice ('F6', 'DOUBLE_CLICK', False, True)" in completed.stdout
+    assert "REGISTERED Shift ('F6', 'PRESS', True, True)" in completed.stdout
+    assert "REGISTERED Pie ('F6', 'PRESS', False, False)" in completed.stdout
+    assert "MOVED Twice ('F7', 'DOUBLE_CLICK', False, True)" in completed.stdout
+    assert "MOVED Shift ('F6', 'PRESS', True, True)" in completed.stdout
+    assert "PIE Press ('F6', 'PRESS', False, False)" in completed.stdout
+    assert "PIE Twice ('F7', 'DOUBLE_CLICK', False, True)" in completed.stdout
+    assert "PIE Pie ('F6', 'PRESS', False, True)" in completed.stdout
+    assert "MENU Press ('F6', 'PRESS', False, True)" in completed.stdout
+    assert "MENU Pie ('F6', 'PRESS', False, False)" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_the_preferences_offer_tabs_a_reload_hint_and_the_manifests_credits(tmp_path: Path, variable: str) -> None:
     script = f"""
 from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import ui, bootstrap

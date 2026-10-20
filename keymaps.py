@@ -11,7 +11,7 @@
 
 import bpy
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, TypedDict
 from bpy.types import KeyConfig, KeyMap, KeyMapItem, UILayout
 
@@ -55,11 +55,14 @@ class Binding(NamedTuple):
     value: Value = "PRESS"
     modifiers: Modifiers = {}
     properties: Mapping[str, Any] = {}
+    # A binding that a preference switches on and off has a check here.
+    # `refresh` runs the check again after the preference changes.
+    active: Callable[[], bool] | None = None
 
 
 # The registered items are kept so that `unregister` removes only those,
 # and never a binding that the user or another add-on made on the same key.
-_registered: list[tuple[KeyMap, KeyMapItem]] = []
+_registered: list[tuple[Binding, KeyMap, KeyMapItem]] = []
 
 
 def register(bindings: Sequence[Binding]) -> None:
@@ -81,22 +84,29 @@ def register(bindings: Sequence[Binding]) -> None:
         for name, value in binding.properties.items():
             setattr(keymap_item.properties, name, value)
 
-        _registered.append((keymap, keymap_item))
+        keymap_item.active = _is_active(binding)
+        _registered.append((binding, keymap, keymap_item))
 
 
 # Blender stores the user's changes to a binding separately from the registered item, and applies them again when the
 # item is registered again, so removing the item does not lose them. In Blender 4.5, disabling and enabling the
 # add-on, including for an update, loses the changes to bindings of the add-on's own operators. A restart keeps them.
 def unregister() -> None:
-    for keymap, keymap_item in reversed(_registered):
+    for _binding, keymap, keymap_item in reversed(_registered):
         keymap.keymap_items.remove(keymap_item)
 
     _registered.clear()
 
 
-# Blender runs the user keyconfig's copy of a binding, and only saves changes made to that copy.
-# The user can move a binding to another key, so the copy is found by its operator and properties
-# instead. Each binding in a keymap therefore needs a different operator or properties.
+# Blender passes a change to an add-on item's `active` on to the user keyconfig's copy of it.
+def refresh() -> None:
+    for binding, _keymap, keymap_item in _registered:
+        keymap_item.active = _is_active(binding)
+
+
+# Blender runs the user keyconfig's copy of a binding, and only saves changes made to that copy. The
+# user can move a binding to another key, so the copy is found by its operator and properties instead.
+# Bindings in one keymap that share both are told apart by the order they were registered in.
 def user_keymap_item(binding: Binding) -> KeyMapItem | None:
     window_manager = bpy.context.window_manager
     keymap = _find(window_manager.keyconfigs.user if window_manager is not None else None, binding.keymap)
@@ -104,12 +114,23 @@ def user_keymap_item(binding: Binding) -> KeyMapItem | None:
     if keymap is None:
         return None
 
-    return next((item for item in keymap.keymap_items if _binds(item, binding)), None)
+    copies = [item for item in keymap.keymap_items if _binds(item, binding)]
+    shared = [registered for registered, _keymap, _keymap_item in _registered if _same_target(registered, binding)]
+
+    if binding not in shared:
+        return copies[0] if copies else None
+
+    # Blender puts the add-on's items at the start of the user keymap, ahead of Blender's
+    # own items and the user's, and in the reverse of the order they were registered in.
+    ours = copies[: len(shared)][::-1]
+    position = shared.index(binding)
+
+    return ours[position] if position < len(ours) else None
 
 
 def draw(layout: UILayout, modes: Sequence[Mode], bindings: Sequence[Binding]) -> None:
     for mode in modes:
-        shown = [binding for binding in bindings if binding.keymap == mode.keymap]
+        shown = [binding for binding in bindings if binding.keymap == mode.keymap and _is_active(binding)]
 
         if not shown:
             continue
@@ -141,6 +162,18 @@ def _find(key_config: KeyConfig | None, name: str) -> KeyMap | None:
         return None
 
     return key_config.keymaps[name]
+
+
+def _is_active(binding: Binding) -> bool:
+    return binding.active is None or binding.active()
+
+
+def _same_target(first: Binding, second: Binding) -> bool:
+    return _target(first) == _target(second)
+
+
+def _target(binding: Binding) -> tuple[str, str, dict[str, Any]]:
+    return binding.keymap, binding.idname, dict(binding.properties)
 
 
 def _binds(keymap_item: KeyMapItem, binding: Binding) -> bool:

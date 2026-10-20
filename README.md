@@ -210,7 +210,8 @@ def unregister() -> None:
 - **Removal:** unregistering removes exactly the items it added. A binding the user or another add-on made on the same key stays.
 - **The user's changes** are kept, since Blender stores them separately and applies them again when the add-on registers.
 - **Blender 4.5:** the exception is that switching the add-on off and on again, an update included, drops the user's changes to bindings of the add-on's own operators. A restart keeps them, and Blender 5.0 and newer keep them in every case.
-- **Identifying a binding:** each binding in a keymap needs a different operator or operator properties, because that's how its row in the preferences finds it once the user has changed its key.
+- **Identifying a binding:** its row in the preferences finds it by operator and operator properties, since the user can change its key. Bindings in one keymap that share both are told apart by the order they're listed in.
+- **Bindings a preference switches:** give the binding an `active` check, such as `active=lambda: not example_preferences().pie_menu`, and call `keymaps.refresh()` from the preference's update callback. A binding whose check fails is switched off, and its row is hidden.
 
 ### Updating
 

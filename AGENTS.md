@@ -30,7 +30,7 @@ ext_common/
 ├── preferences.py        get_preferences(kind)
 ├── preference_store.py   saves preferences to <id>_preferences.json and restores them
 ├── polling.py            the ctx_* checks, poll_with_message and the named bundles of checks
-├── keymaps.py            the binding table, its registration, and the preference rows
+├── keymaps.py            the binding table, its registration, the preference rows, and bindings a preference switches
 ├── ui.py                 the preference tabs, the About tab and the notices
 ├── planes.py             Plane from a matrix, the view, an element or three points; projection and rays
 ├── circles.py            the circumcentre of three points, and points on a circle
@@ -109,6 +109,8 @@ ext_common/
   - **Registering:** `keymaps.register(BINDINGS)` adds each binding to the add-on keyconfig and keeps the exact items, and `unregister` removes only those.
   - **Space and region:** each keymap takes its space and region from Blender's own keymap of that name. Blender silently ignores a binding in a keymap whose space differs.
   - **Preference rows:** they draw the user keyconfig's copy of each binding, found by operator and properties. Blender saves only changes made to that copy, and changes to the add-on keyconfig's items are lost on a restart.
+  - **Bindings that share an operator and properties:** Blender puts the add-on's items at the start of the user keymap, in the reverse of the order they were registered in, so `user_keymap_item` tells them apart by that order. Measured on 4.5 and 5.2 in a windowed session. Background Blender has no default keymap items, so only that order can be tested there.
+  - **Active checks:** `register` and `refresh` set each add-on item's `active` from its binding's check, and Blender passes it on to the user's copy. A user's change to a binding that is switched off does not apply until it is switched on again, and is kept.
   - **Blender 4.5:** switching the add-on off and on drops the user's changes to bindings of the add-on's own operators. 5.0 and newer keep them. The tests edit a binding of a built-in operator for that reason.
 - **The preferences UI.**
   - **The add-on's `draw`:** the preferences class's `draw` calls `ui.draw_preferences(self, HOST, TABS)`, which draws the notices, then the row of tabs, then the selected tab.

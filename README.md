@@ -34,7 +34,7 @@ The add-ons behave the same way, and a fix here reaches all of them. It's for de
 
 ## Using It
 
-The add-ons that use it are [ext_relay](https://github.com/hugemenace/ext_relay), [ext_select_pro](https://github.com/hugemenace/ext_select_pro) and [ext_uven](https://github.com/hugemenace/ext_uven). [ext_predict_pro](https://github.com/hugemenace/ext_predict_pro) has its own copy as well.
+The add-ons that use it are [ext_relay](https://github.com/hugemenace/ext_relay), [ext_select_pro](https://github.com/hugemenace/ext_select_pro) and [ext_uven](https://github.com/hugemenace/ext_uven).
 
 Each one mounts it as a submodule rather than installing it as a wheel. Blender installs every extension's wheels into one shared folder, where two add-ons on different versions would collide. Each copy imports under its own add-on, such as `bl_ext.<repository>.relay.common`, so add-ons never share its state. For the same reason it only uses relative imports, and it takes every name it shows from the `Host` record the add-on passes in.
 

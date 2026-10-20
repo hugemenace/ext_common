@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 — 2026-10-20
+
+### Features
+
+- Let a preference switch key bindings on and off
+- Add edge, UV selection and pose bone helpers
+
 ## 1.4.0 — 2026-10-18
 
 ### Features

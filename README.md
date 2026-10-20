@@ -230,7 +230,7 @@ python tooling/check.py
 ```
 
 - `--recursive` checks out the `tooling/` submodule, the shared tooling. In a clone made without it, run `git submodule update --init`.
-- `bootstrap.py` needs Python 3.12 or newer. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
+- `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
 - `check.py` runs every check a release needs.
 - **Tests outside Blender:** pytest covers the modules that don't import `bpy`.
 - **Tests in Blender:** the rest are tested in Blender through a probe add-on in `tests/addon/`, which carries this repository as its `common/` package. Those tests need `BLENDER_MIN` and `BLENDER_LATEST` set to Blender 4.5.0 and the latest release, and are skipped without them.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 — 2026-10-21
+
+### Features
+
+- Add poll bundles for each mode, edit-mode objects and the active object
+
 ## 1.5.0 — 2026-10-20
 
 ### Features

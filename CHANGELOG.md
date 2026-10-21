@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 — 2026-10-21
+
+### Features
+
+- Add typed object data accessors, run_operator and stub-gap helpers
+
 ## 1.6.0 — 2026-10-21
 
 ### Features

@@ -208,6 +208,15 @@ def test_get_uv_select_mode(settings: dict[str, Any], expected: str) -> None:
     assert polling.get_uv_select_mode(context) == expected
 
 
+def test_object_accessors_return_each_context_member() -> None:
+    active, edited, current = make_object(), make_object(), make_object()
+    context = make_context(active_object=active, edit_object=edited, object=current)
+
+    assert polling.ctx_active_object(context) is active
+    assert polling.ctx_edit_object(context) is edited
+    assert polling.ctx_object(context) is current
+
+
 def test_other_selected_object_is_the_one_not_active() -> None:
     active, other = make_object(), make_object()
 

@@ -22,6 +22,11 @@ from bmesh.types import BMesh, BMFace, BMLoop, BMLoopUV, BMLayerItem
 UV_SELECTION_ON_ELEMENTS = bpy.app.version >= (5, 0, 0)
 
 
+# The stubs type the active UV layer as always present, but a mesh with no UV maps has none.
+def active_uv_layer(bm: BMesh) -> BMLayerItem[BMLoopUV] | None:
+    return bm.loops.layers.uv.active
+
+
 # Without sync selection, the UV editor only shows the faces selected in the mesh.
 def visible_uv_faces(bm: BMesh, sync: bool) -> list[BMFace]:
     return [face for face in bm.faces if not face.hide and (sync or face.select)]

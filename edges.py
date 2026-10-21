@@ -10,8 +10,8 @@
 
 
 from typing import Literal
-from bmesh.types import BMEdge, BMesh
 from collections import Counter, deque
+from bmesh.types import BMesh, BMVert, BMEdge
 from collections.abc import Iterable, Sequence
 
 
@@ -37,6 +37,14 @@ def edge_face_angle(edge: BMEdge, absolute: bool = False) -> float | None:
     angle = edge.calc_face_angle_signed()
 
     return abs(angle) if absolute else angle
+
+
+# The stubs type `other_vert` as optional, because it returns `None` for a vertex that is not on the edge.
+def other_vert(edge: BMEdge, vert: BMVert) -> BMVert:
+    other = edge.other_vert(vert)
+    assert other is not None
+
+    return other
 
 
 # Seams and sharp edges read as `1.0` when marked and `0.0` when not.

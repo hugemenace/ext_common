@@ -11,12 +11,24 @@
 
 import bpy
 
-from bpy.types import PoseBone
+from bpy.types import Pose, Object, Armature, PoseBone
 
 
 # From Blender 5.0, a pose bone stores its own selection. Before that, the
 # selection is stored on its `Bone`. The 4.5 stubs have no `PoseBone.select`.
 POSE_BONES_STORE_SELECTION = bpy.app.version >= (5, 0, 0)
+
+
+def get_object_armature(obj: Object) -> Armature:
+    assert isinstance(obj.data, Armature)
+
+    return obj.data
+
+
+def get_object_pose(obj: Object) -> Pose:
+    assert obj.pose is not None
+
+    return obj.pose
 
 
 def is_pose_bone_selected(pose_bone: PoseBone) -> bool:

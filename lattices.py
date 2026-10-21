@@ -31,6 +31,12 @@ _RESOLUTION_FIELDS = ("points_u", "points_v", "points_w")
 _INTERPOLATION_FIELDS = ("interpolation_type_u", "interpolation_type_v", "interpolation_type_w")
 
 
+def get_object_lattice(obj: Object) -> Lattice:
+    assert isinstance(obj.data, Lattice)
+
+    return obj.data
+
+
 def modifier_lattice(modifier: Modifier) -> Optional[Lattice]:
     obj = cast(LatticeModifier, modifier).object
 

@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from bpy.types import Context, Operator, Timer, WindowManager, WorkSpace
@@ -75,3 +75,14 @@ def _workspace(context: Context) -> WorkSpace:
     assert context.workspace is not None
 
     return context.workspace
+
+
+# The stubs type every operator call as returning `None`, and they do not include add-on
+# operators. Running an operator by its idname gives its result a type, for either kind.
+def run_operator(idname: str, *args: Any, **properties: Any) -> OperatorResult:
+    # `bpy` cannot be imported outside Blender, where this module is also tested.
+    import bpy
+
+    category, name = idname.split(".")
+
+    return getattr(getattr(bpy.ops, category), name)(*args, **properties)

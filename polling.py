@@ -232,6 +232,12 @@ def ctx_active_object(context: Context) -> Object:
     return context.active_object
 
 
+def ctx_object(context: Context) -> Object:
+    assert context.object is not None
+
+    return context.object
+
+
 def ctx_edit_object(context: Context) -> Object:
     assert context.edit_object is not None
 

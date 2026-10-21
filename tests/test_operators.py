@@ -9,6 +9,8 @@
 # ~~~
 
 
+import sys
+
 from typing import Any
 from types import SimpleNamespace
 
@@ -107,3 +109,18 @@ def test_end_progress_before_begin_progress_only_clears_the_status_text() -> Non
     operators.ModalProgress().end_progress(context)
 
     assert context.window_manager.calls == [("status_text_set", None)]
+
+
+def test_run_operator_calls_the_operator_by_idname_and_returns_its_result(monkeypatch: Any) -> None:
+    calls: list[tuple[Any, ...]] = []
+
+    def select_all(*args: Any, **properties: Any) -> set[str]:
+        calls.append((args, properties))
+
+        return {"FINISHED"}
+
+    fake_bpy = SimpleNamespace(ops=SimpleNamespace(mesh=SimpleNamespace(select_all=select_all)))
+    monkeypatch.setitem(sys.modules, "bpy", fake_bpy)
+
+    assert operators.run_operator("mesh.select_all", "INVOKE_DEFAULT", action="SELECT") == {"FINISHED"}
+    assert calls == [(("INVOKE_DEFAULT",), {"action": "SELECT"})]

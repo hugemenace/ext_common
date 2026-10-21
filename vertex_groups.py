@@ -9,11 +9,13 @@
 # ~~~
 
 
+from __future__ import annotations
+
 import bmesh
 
-from bmesh.types import BMesh
 from typing import Any, Optional
 from bpy.types import Object, VertexGroup
+from bmesh.types import BMesh, BMLayerItem, BMDeformVert
 
 from .meshes import get_object_mesh
 
@@ -22,6 +24,11 @@ from .meshes import get_object_mesh
 # written through the `bmesh` deform layer. Creating and removing a group still uses RNA.
 def _deform_layer(bm: BMesh) -> Any:
     return bm.verts.layers.deform.verify()
+
+
+# The stubs type the active deform layer as always present, but a mesh with no vertex groups has none.
+def active_deform_layer(bm: BMesh) -> BMLayerItem[BMDeformVert] | None:
+    return bm.verts.layers.deform.active
 
 
 def vertex_group_names(obj: Object) -> list[str]:

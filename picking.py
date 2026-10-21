@@ -40,7 +40,7 @@ class PickMesh(NamedTuple):
 
 
 # The stubs declare `FromBMesh` as returning `None`, but Blender returns the tree.
-def _bvh_tree(bm: BMesh) -> BVHTree:
+def bvh_tree(bm: BMesh) -> BVHTree:
     return cast(BVHTree, BVHTree.FromBMesh(bm))
 
 
@@ -53,7 +53,7 @@ def build_pick_mesh(context: Context, obj: Object) -> PickMesh:
         bm.edges.ensure_lookup_table()
         bm.faces.ensure_lookup_table()
 
-        return PickMesh(bm, _bvh_tree(bm), owns_bmesh)
+        return PickMesh(bm, bvh_tree(bm), owns_bmesh)
 
     depsgraph = context.evaluated_depsgraph_get()
     evaluated_obj = obj.evaluated_get(depsgraph)
@@ -66,7 +66,7 @@ def build_pick_mesh(context: Context, obj: Object) -> PickMesh:
     bm.edges.ensure_lookup_table()
     bm.faces.ensure_lookup_table()
 
-    pick_mesh = PickMesh(bm, _bvh_tree(bm), owns_bmesh=True)
+    pick_mesh = PickMesh(bm, bvh_tree(bm), owns_bmesh=True)
 
     evaluated_obj.to_mesh_clear()
 

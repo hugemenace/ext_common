@@ -26,10 +26,11 @@ ext_common/
 ├── bootstrap.py          the add-on's entry point, the version string, the restart and reload flags
 ├── native.py             loads _native-<platform> into the add-on's native group
 ├── errors.py             the error popup with a link to the add-on's support page
-├── operators.py          OperatorResult; ModalProgress, a modal operator's progress bar, timer and status text
+├── operators.py          OperatorResult; ModalProgress, a modal operator's progress bar, timer and status text;
+│                         run_operator, which runs an operator by idname with a typed result
 ├── preferences.py        get_preferences(kind)
 ├── preference_store.py   saves preferences to <id>_preferences.json and restores them
-├── polling.py            the ctx_* checks, poll_with_message and the named bundles of checks
+├── polling.py            the ctx_* checks, poll_with_message, the named bundles of checks, and the context's objects
 ├── keymaps.py            the binding table, its registration, the preference rows, and bindings a preference switches
 ├── ui.py                 the preference tabs, the About tab and the notices
 ├── planes.py             Plane from a matrix, the view, an element or three points; projection and rays
@@ -41,19 +42,21 @@ ext_common/
 ├── drawing.py            GPU drawing for viewport overlays: points, lines, discs, fills, rounded rectangles
 ├── meshes.py             mesh access, the edit-mode BMesh and its active elements, temporary evaluated meshes, UV maps,
 │                         edit-mode selections, clearing edge marks
-├── edges.py              edge marks and face angles, groups of selected edges, closed loops
-├── uv_selection.py       the UV selection read and written in edit mode, with or without sync, across Blender versions
-├── bones.py              the pose bone selection across Blender versions
+├── edges.py              edge marks and face angles, an edge's other vertex, groups of selected edges, closed loops
+├── uv_selection.py       the active UV layer, and the UV selection read and written in edit mode, with or without sync,
+│                         across Blender versions
+├── bones.py              an object's armature and pose, and the pose bone selection across Blender versions
+├── curves.py             an object's curve
 ├── mesh_arrays.py        triangles, world-space vectors, UVs and attributes as flat numpy arrays
 ├── objects.py            creates, parents, aligns, measures, selects, duplicates and removes objects
 ├── attributes.py         mesh domains, and named attributes read and written in edit mode
-├── vertex_groups.py      vertex group weights read and written in edit mode
+├── vertex_groups.py      the active deform layer, and vertex group weights read and written in edit mode
 ├── materials.py          viewport and shader colours, object and face materials
 ├── modifiers.py          adds modifiers with working settings, and orders the stack
 ├── booleans.py           the boolean solver across Blender versions, and the booleans that use an object
-├── lattices.py           lattices that wrap an object, their resolution and snapshots
+├── lattices.py           an object's lattice, lattices that wrap an object, their resolution and snapshots
 ├── node_groups.py        Geometry Nodes modifier inputs across Blender versions
-├── picking.py            the face, edge or vertex under the cursor
+├── picking.py            the BVH tree of a BMesh, and the face, edge or vertex under the cursor
 ├── elements.py           the centre, plane and radius of a picked face, edge or vertex
 ├── images.py             image pixels as numpy arrays, data images, and keeping generated images in the file
 ├── profiling.py          phase timings and peak memory for long operations

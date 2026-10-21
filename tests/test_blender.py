@@ -823,6 +823,13 @@ top[1].smooth = False
 top[2][crease] = 0.5
 print("MARKS", *(sorted(edges.edge_marks(bm, edge)) for edge in top))
 print("VALUES", [edges.edge_mark_value(bm, top[2], mark) for mark in edges.EDGE_MARKS])
+first, second = top[0].verts
+print("OTHER", edges.other_vert(top[0], first) == second, edges.other_vert(top[0], second) == first)
+stranger = next(vert for vert in bm.verts if vert not in top[0].verts)
+try:
+    edges.other_vert(top[0], stranger)
+except AssertionError:
+    print("NOT ON EDGE")
 
 bpy.ops.object.mode_set(mode="OBJECT")
 bpy.ops.mesh.primitive_plane_add()
@@ -841,7 +848,56 @@ print("OPEN", edges.edge_face_angle(meshes.edit_bmesh(bpy.context.object).edges[
     assert "ANGLE 1.5708 1.5708" in completed.stdout
     assert "MARKS ['SEAM'] ['SHARP'] ['CREASE'] []" in completed.stdout
     assert "VALUES [0.5, 0.0, 0.0, 0.0]" in completed.stdout
+    assert "OTHER True True" in completed.stdout
+    assert "NOT ON EDGE" in completed.stdout
     assert "OPEN None" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_object_data_accessors_and_run_operator(tmp_path: Path, variable: str) -> None:
+    script = f"""
+import bmesh
+
+from {COMMON} import bones, curves, lattices, meshes, operators, uv_selection, vertex_groups
+
+added = []
+for operator in ("mesh.primitive_plane_add", "object.armature_add", "object.add", "curve.primitive_bezier_curve_add"):
+    properties = {{"type": "LATTICE"}} if operator == "object.add" else {{}}
+    print("RESULT", operators.run_operator(operator, **properties))
+    added.append(bpy.context.object)
+
+plane, armature, lattice, curve = added
+print("DATA", meshes.get_object_mesh(plane) == plane.data, bones.get_object_armature(armature) == armature.data,
+      lattices.get_object_lattice(lattice) == lattice.data, curves.get_object_curve(curve) == curve.data,
+      bones.get_object_pose(armature) == armature.pose)
+
+try:
+    curves.get_object_curve(plane)
+except AssertionError:
+    print("WRONG TYPE")
+
+bpy.ops.object.select_all(action="DESELECT")
+plane.select_set(True)
+bpy.context.view_layer.objects.active = plane
+bpy.ops.object.mode_set(mode="EDIT")
+print("UV MAP", uv_selection.active_uv_layer(meshes.edit_bmesh(plane)) is not None)
+print("NO UV MAP", uv_selection.active_uv_layer(bmesh.new()))
+bm = meshes.edit_bmesh(plane)
+print("NO DEFORM LAYER", vertex_groups.active_deform_layer(bm))
+bm.verts.layers.deform.verify()
+print("DEFORM LAYER", vertex_groups.active_deform_layer(bm) is not None)
+"""
+    completed = run_probe(os.environ[variable], tmp_path, GEOMETRY + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert completed.stdout.count("RESULT {'FINISHED'}") == 4
+    assert "DATA True True True True True" in completed.stdout
+    assert "WRONG TYPE" in completed.stdout
+    assert "UV MAP True" in completed.stdout
+    assert "NO UV MAP None" in completed.stdout
+    assert "NO DEFORM LAYER None" in completed.stdout
+    assert "DEFORM LAYER True" in completed.stdout
 
 
 @needs_blender

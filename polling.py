@@ -84,6 +84,10 @@ def ctx_is_pose_mode(context: Context) -> bool:
     return context.mode == "POSE"
 
 
+def ctx_is_edit_armature_or_pose_mode(context: Context) -> bool:
+    return ctx_is_edit_armature_mode(context) or ctx_is_pose_mode(context)
+
+
 def ctx_is_view_3d(context: Context) -> bool:
     return context.area is not None and context.area.type == "VIEW_3D" and context.region is not None
 
@@ -164,6 +168,16 @@ def ctx_any_selected_object_has_data(context: Context) -> bool:
 
 def ctx_any_selected_object_has_modifiers(context: Context) -> bool:
     return any(obj.modifiers for obj in context.selected_objects or ())
+
+
+def ctx_has_active_object(context: Context) -> bool:
+    return context.active_object is not None
+
+
+# An operator that works on the scene's objects in object mode, and on the active
+# object's elements in edit modes, needs an active object only outside object mode.
+def ctx_has_active_object_outside_object_mode(context: Context) -> bool:
+    return ctx_is_object_mode(context) or ctx_has_active_object(context)
 
 
 def ctx_active_object_of_type(context: Context, types: Sequence[str] = ("MESH",)) -> bool:
@@ -272,6 +286,74 @@ def _mesh_select_mode(context: Context) -> tuple[bool, bool, bool]:
 IN_VIEW_3D: tuple[Check, ...] = ((ctx_is_view_3d, "Only available in the 3D viewport"),)
 
 IN_OBJECT_MODE: tuple[Check, ...] = ((ctx_is_object_mode, "Only available in object mode"),)
+
+IN_EDIT_MESH_MODE: tuple[Check, ...] = ((ctx_is_edit_mesh_mode, "Only available in mesh edit mode"),)
+
+IN_EDIT_CURVE_MODE: tuple[Check, ...] = ((ctx_is_edit_curve_mode, "Only available in curve edit mode"),)
+
+IN_EDIT_ARMATURE_MODE: tuple[Check, ...] = ((ctx_is_edit_armature_mode, "Only available in armature edit mode"),)
+
+IN_EDIT_LATTICE_MODE: tuple[Check, ...] = ((ctx_is_edit_lattice_mode, "Only available in lattice edit mode"),)
+
+IN_EDIT_UV_MODE: tuple[Check, ...] = ((ctx_is_edit_uv_mode, "Only available while editing UVs"),)
+
+IN_POSE_MODE: tuple[Check, ...] = ((ctx_is_pose_mode, "Only available in pose mode"),)
+
+ACTIVE_EDIT_MESH: tuple[Check, ...] = (
+    *IN_EDIT_MESH_MODE,
+    ((ctx_has_target_object, "MESH"), "Open a mesh in edit mode"),
+)
+
+ACTIVE_EDIT_MESH_VERTICES: tuple[Check, ...] = (
+    *ACTIVE_EDIT_MESH,
+    (ctx_is_edit_mesh_vertex_mode, "Only available in vertex select mode"),
+)
+
+ACTIVE_EDIT_MESH_EDGES: tuple[Check, ...] = (
+    *ACTIVE_EDIT_MESH,
+    (ctx_is_edit_mesh_edge_mode, "Only available in edge select mode"),
+)
+
+ACTIVE_EDIT_MESH_FACES: tuple[Check, ...] = (
+    *ACTIVE_EDIT_MESH,
+    (ctx_is_edit_mesh_face_mode, "Only available in face select mode"),
+)
+
+ACTIVE_EDIT_UV: tuple[Check, ...] = (
+    *IN_EDIT_UV_MODE,
+    ((ctx_has_target_object, "MESH"), "Open a mesh in edit mode"),
+)
+
+ACTIVE_EDIT_LATTICE: tuple[Check, ...] = (
+    *IN_EDIT_LATTICE_MODE,
+    (ctx_has_active_object, "Open a lattice in edit mode"),
+)
+
+ARMATURE_BONES: tuple[Check, ...] = (
+    (ctx_is_edit_armature_or_pose_mode, "Only available in armature edit mode or pose mode"),
+    (ctx_has_active_object, "Open an armature in edit mode or pose mode"),
+)
+
+SELECTED_ACTIVE_OBJECT: tuple[Check, ...] = (
+    *IN_OBJECT_MODE,
+    (ctx_active_object_is_selected, "The active object must be selected"),
+)
+
+ACTIVE_OBJECT_HIERARCHY: tuple[Check, ...] = (
+    *SELECTED_ACTIVE_OBJECT,
+    (ctx_active_object_has_hierarchy, "The active object has no parent or children"),
+)
+
+ACTIVE_AMONG_OBJECTS: tuple[Check, ...] = (
+    *SELECTED_ACTIVE_OBJECT,
+    (ctx_view_layer_has_multiple_objects, "The view layer has only one object"),
+)
+
+ACTIVE_SIZED_AMONG_OBJECTS: tuple[Check, ...] = (
+    *SELECTED_ACTIVE_OBJECT,
+    (ctx_active_object_has_dimensions, "The active object has no size"),
+    (ctx_view_layer_has_multiple_objects, "The view layer has only one object"),
+)
 
 SINGLE_EDIT_MESH: tuple[Check, ...] = (
     (ctx_is_edit_mesh_mode, "Only available in edit mode"),

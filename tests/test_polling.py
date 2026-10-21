@@ -223,3 +223,67 @@ def test_any_selected_of_type_needs_only_one_match(messages: list[str]) -> None:
     assert polling.poll_with_message(OPERATOR, mixed, *polling.ANY_SELECTED_MESH)
     assert not polling.poll_with_message(OPERATOR, selecting(make_object("CURVE")), *polling.ANY_SELECTED_MESH)
     assert messages == ["Select at least one mesh"]
+
+
+def test_armature_bones_need_armature_edit_mode_or_pose_mode(messages: list[str]) -> None:
+    rig = make_object("ARMATURE")
+
+    assert polling.poll_with_message(OPERATOR, selecting(active=rig, mode="POSE"), *polling.ARMATURE_BONES)
+    assert polling.poll_with_message(OPERATOR, selecting(active=rig, mode="EDIT_ARMATURE"), *polling.ARMATURE_BONES)
+    assert not polling.poll_with_message(OPERATOR, selecting(active=rig, mode="EDIT_MESH"), *polling.ARMATURE_BONES)
+    assert not polling.poll_with_message(OPERATOR, selecting(mode="POSE"), *polling.ARMATURE_BONES)
+    assert messages == [
+        "Only available in armature edit mode or pose mode",
+        "Open an armature in edit mode or pose mode",
+    ]
+
+
+def test_active_object_is_needed_only_outside_object_mode() -> None:
+    assert polling.ctx_has_active_object_outside_object_mode(selecting())
+    assert not polling.ctx_has_active_object_outside_object_mode(selecting(mode="EDIT_MESH"))
+    assert polling.ctx_has_active_object_outside_object_mode(selecting(active=make_object(), mode="EDIT_MESH"))
+
+
+@pytest.mark.parametrize(("select_mode", "message"), [
+    ((True, False, False), "Only available in edge select mode"),
+    ((False, True, False), None),
+])
+def test_active_edit_mesh_edges_needs_edge_select_mode(
+    messages: list[str], select_mode: tuple[bool, bool, bool], message: str | None
+) -> None:
+    context = make_context(
+        mode="EDIT_MESH", object=make_object(), tool_settings=make_tool_settings(mesh_select_mode=select_mode)
+    )
+
+    assert polling.poll_with_message(OPERATOR, context, *polling.ACTIVE_EDIT_MESH_EDGES) == (message is None)
+    assert messages == ([message] if message else [])
+
+
+def test_active_edit_mesh_needs_a_mesh_in_edit_mode(messages: list[str]) -> None:
+    assert not polling.poll_with_message(OPERATOR, selecting(), *polling.ACTIVE_EDIT_MESH)
+    assert not polling.poll_with_message(OPERATOR, make_context(mode="EDIT_MESH"), *polling.ACTIVE_EDIT_MESH)
+    assert messages == ["Only available in mesh edit mode", "Open a mesh in edit mode"]
+
+
+FLAT = make_object(dimensions=SimpleNamespace(length=0.0))
+
+
+@pytest.mark.parametrize(("context", "message"), [
+    (selecting(make_object(), active=make_object()), "The active object must be selected"),
+    (selecting(FLAT, active=FLAT), "The active object has no size"),
+])
+def test_active_sized_among_objects_explains_what_is_missing(messages: list[str], context: Any, message: str) -> None:
+    assert not polling.poll_with_message(OPERATOR, context, *polling.ACTIVE_SIZED_AMONG_OBJECTS)
+    assert messages == [message]
+
+
+def test_active_among_objects_needs_another_object_in_the_view_layer(messages: list[str]) -> None:
+    cube = make_object()
+    alone = make_context(selected_objects=[cube], active_object=cube, view_layer=SimpleNamespace(objects=[cube]))
+    shared = make_context(
+        selected_objects=[cube], active_object=cube, view_layer=SimpleNamespace(objects=[cube, make_object()])
+    )
+
+    assert not polling.poll_with_message(OPERATOR, alone, *polling.ACTIVE_AMONG_OBJECTS)
+    assert polling.poll_with_message(OPERATOR, shared, *polling.ACTIVE_AMONG_OBJECTS)
+    assert messages == ["The view layer has only one object"]

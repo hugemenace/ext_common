@@ -264,10 +264,10 @@ def draw_polygon_fill(coords: Sequence[Vector], color: Sequence[float]) -> None:
     for indices in tessellate_polygon((outline,)):
         triangles.extend(outline[index] for index in indices)
 
-    _draw_triangles(triangles, color)
+    draw_triangles(triangles, color)
 
 
-def _draw_triangles(coords: Sequence[Sequence[float]], color: Sequence[float]) -> None:
+def draw_triangles(coords: Sequence[Sequence[float]], color: Sequence[float]) -> None:
     shader = gpu.shader.from_builtin("UNIFORM_COLOR")
     batch = batch_for_shader(shader, "TRIS", {"pos": coords})
 

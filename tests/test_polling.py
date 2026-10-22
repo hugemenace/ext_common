@@ -208,6 +208,19 @@ def test_get_uv_select_mode(settings: dict[str, Any], expected: str) -> None:
     assert polling.get_uv_select_mode(context) == expected
 
 
+@pytest.mark.parametrize("flags, expected", [
+    ((True, False, False), "VERTEX"),
+    ((False, True, False), "EDGE"),
+    ((False, False, True), "FACE"),
+    ((False, True, True), "EDGE"),
+    ((True, True, True), "VERTEX"),
+])
+def test_get_mesh_select_mode_gives_the_first_active_mode(flags: tuple[bool, bool, bool], expected: str) -> None:
+    context = make_context(tool_settings=make_tool_settings(mesh_select_mode=flags))
+
+    assert polling.get_mesh_select_mode(context) == expected
+
+
 def test_object_accessors_return_each_context_member() -> None:
     active, edited, current = make_object(), make_object(), make_object()
     context = make_context(active_object=active, edit_object=edited, object=current)

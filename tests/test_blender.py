@@ -536,6 +536,7 @@ print("NONE", units.format_length(1.5), units.parse_length("3"))
 print("DEGREES", units.format_angle(pi / 2), round(units.parse_angle("45"), 4))
 settings.system_rotation = "RADIANS"
 print("RADIANS", units.format_angle(pi / 2), units.parse_angle("1"))
+print("AGO", *(units.format_time_ago(seconds) for seconds in (5, 125, 3600, 7300, 86400, 200000)), sep=" | ")
 """
     completed = run_probe(os.environ[variable], tmp_path, script)
 
@@ -549,6 +550,7 @@ print("RADIANS", units.format_angle(pi / 2), units.parse_angle("1"))
     assert "NONE 3 1.5" in completed.stdout
     assert "DEGREES 90.0° 0.7854" in completed.stdout
     assert "RADIANS 1.5708 rad 1.0" in completed.stdout
+    assert "AGO | 5s ago | 2 min ago | 1 hr ago | 2 hrs ago | 1 day ago | 2 days ago" in completed.stdout
 
 
 @needs_blender
@@ -831,6 +833,18 @@ try:
 except AssertionError:
     print("NOT ON EDGE")
 
+
+def neighbours(face):
+    return (other for edge in face.edges for other in edge.link_faces)
+
+
+first_face = bm.faces[0]
+opposite = next(face for face in bm.faces if face.normal.dot(first_face.normal) < 0)
+print("LINKED", [indices(group) for group in meshes.linked_groups([first_face, opposite], neighbours)])
+whole = meshes.linked_groups(list(bm.faces), neighbours)
+print("BREADTH FIRST", len(whole), whole[0][0] == first_face, whole[0][-1] == opposite, len(whole[0]))
+print("SELECT MODES", *(len(meshes.select_mode_elements(bm, mode)) for mode in ("VERTEX", "EDGE", "FACE")))
+
 bpy.ops.object.mode_set(mode="OBJECT")
 bpy.ops.mesh.primitive_plane_add()
 bpy.ops.object.mode_set(mode="EDIT")
@@ -851,6 +865,9 @@ print("OPEN", edges.edge_face_angle(meshes.edit_bmesh(bpy.context.object).edges[
     assert "OTHER True True" in completed.stdout
     assert "NOT ON EDGE" in completed.stdout
     assert "OPEN None" in completed.stdout
+    assert "LINKED [[0], [3]]" in completed.stdout
+    assert "BREADTH FIRST 1 True True 6" in completed.stdout
+    assert "SELECT MODES 8 12 6" in completed.stdout
 
 
 @needs_blender
@@ -877,6 +894,15 @@ try:
 except AssertionError:
     print("WRONG TYPE")
 
+poly = curve.data.splines.new("POLY")
+poly.points.add(1)
+points = [point for *_, point in curves.control_points(curve.data)]
+print("CONTROL POINTS", [indices[:2] for indices in curves.control_points(curve.data)])
+for point, selected in zip(points, (True, False, False, True)):
+    curves.set_control_point_selected(point, selected)
+print("CONTROL SELECTED", [curves.is_control_point_selected(point) for point in points])
+print("HANDLES", points[0].select_left_handle, points[0].select_right_handle)
+
 bpy.ops.object.select_all(action="DESELECT")
 plane.select_set(True)
 bpy.context.view_layer.objects.active = plane
@@ -894,6 +920,8 @@ print("DEFORM LAYER", vertex_groups.active_deform_layer(bm) is not None)
     assert completed.stdout.count("RESULT {'FINISHED'}") == 4
     assert "DATA True True True True True" in completed.stdout
     assert "WRONG TYPE" in completed.stdout
+    assert "CONTROL POINTS [(0, 0), (0, 1), (1, 0), (1, 1)]" in completed.stdout
+    assert "CONTROL SELECTED [True, False, False, True]" in completed.stdout
     assert "UV MAP True" in completed.stdout
     assert "NO UV MAP None" in completed.stdout
     assert "NO DEFORM LAYER None" in completed.stdout

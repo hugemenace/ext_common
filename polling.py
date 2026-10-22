@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from collections.abc import Callable, Sequence
 
 if TYPE_CHECKING:
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 Predicate = Callable[["Context"], bool] | tuple[Callable[..., bool], *tuple[Any, ...]]
 Message = str | Callable[["Context"], str]
 Check = tuple[Predicate, Message]
+MeshSelectMode = Literal["VERTEX", "EDGE", "FACE"]
 
 
 # UV editing has no mode of its own in Blender. It is edit mesh mode in an Image Editor set to UV mode.
@@ -35,6 +36,16 @@ def get_mode(context: Context) -> str:
             return "EDIT_UV"
 
     return context.mode
+
+
+# More than one mesh select mode can be active at once, so the first active
+# one is used, in the order that Blender defines: vertex, edge, face.
+def get_mesh_select_mode(context: Context) -> MeshSelectMode:
+    tool_settings = context.tool_settings
+    assert tool_settings is not None
+    vertex, edge, _face = tool_settings.mesh_select_mode
+
+    return "VERTEX" if vertex else "EDGE" if edge else "FACE"
 
 
 # From Blender 5.0, island selection is a toggle that overrides every other mode, including sync selection.
@@ -49,9 +60,7 @@ def get_uv_select_mode(context: Context) -> str | None:
         return "ISLAND"
 
     if tool_settings.use_uv_select_sync:
-        vertex, edge, _face = tool_settings.mesh_select_mode
-
-        return "VERTEX" if vertex else "EDGE" if edge else "FACE"
+        return get_mesh_select_mode(context)
 
     return tool_settings.uv_select_mode
 

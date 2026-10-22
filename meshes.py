@@ -12,12 +12,13 @@
 import bpy
 import bmesh
 
+from collections import deque
 from mathutils import Matrix, Vector
 from typing import Any, Optional, Protocol, TypeVar
-from bmesh.types import BMEdge, BMesh, BMFace, BMVert
-from collections.abc import Generator, Iterable, Sequence
 from bpy.types import Depsgraph, Mesh, MeshUVLoopLayer, Object
 from contextlib import AbstractContextManager, contextmanager, nullcontext
+from collections.abc import Callable, Generator, Hashable, Iterable, Sequence
+from bmesh.types import BMEdge, BMesh, BMFace, BMVert, BMVertSeq, BMEdgeSeq, BMFaceSeq
 
 from .edges import MARK_LAYERS
 
@@ -27,6 +28,7 @@ MERGE_DISTANCE = 0.0001
 
 Element = TypeVar("Element", BMVert, BMEdge, BMFace)
 Element_co = TypeVar("Element_co", BMVert, BMEdge, BMFace, covariant=True)
+Item = TypeVar("Item", bound=Hashable)
 
 
 class ElementSequence(Protocol[Element_co]):
@@ -64,6 +66,46 @@ def active_edge(bm: BMesh) -> BMEdge | None:
 
 def active_face(bm: BMesh) -> BMFace | None:
     return _active_element(bm, BMFace, bm.faces)
+
+
+# The elements that a mesh select mode from `polling.get_mesh_select_mode` selects.
+def select_mode_elements(bm: BMesh, select_mode: str) -> BMVertSeq | BMEdgeSeq | BMFaceSeq:
+    if select_mode == "VERTEX":
+        return bm.verts
+
+    if select_mode == "EDGE":
+        return bm.edges
+
+    return bm.faces
+
+
+# Each group starts at the first element that is not yet in a group, and takes in the elements that `linked` reaches
+# from it, breadth first. Only the given elements are grouped, so `linked` can return others, which are left out.
+def linked_groups(elements: Sequence[Item], linked: Callable[[Item], Iterable[Item]]) -> list[list[Item]]:
+    members = set(elements)
+    grouped: set[Item] = set()
+    groups: list[list[Item]] = []
+
+    for start in elements:
+        if start in grouped:
+            continue
+
+        group: list[Item] = []
+        queue = deque([start])
+        grouped.add(start)
+
+        while queue:
+            element = queue.popleft()
+            group.append(element)
+
+            for other in linked(element):
+                if other in members and other not in grouped:
+                    grouped.add(other)
+                    queue.append(other)
+
+        groups.append(group)
+
+    return groups
 
 
 def evaluated_mesh(depsgraph: Depsgraph, obj: Object) -> Optional[Mesh]:

@@ -28,6 +28,10 @@ _UNITLESS_PRECISION = 2
 _DEGREES_PRECISION = 1
 _RADIANS_PRECISION = 4
 
+_SECONDS_PER_MINUTE = 60
+_SECONDS_PER_HOUR = 3600
+_SECONDS_PER_DAY = 86400
+
 # Each length unit has its own display precision. A small unit such
 # as mm needs no decimals, while a large unit such as km shows two.
 _LENGTH_UNITS: dict[str, _LengthUnit] = {
@@ -117,6 +121,23 @@ def _format_adaptive(value: float) -> str:
     system = settings.system if settings is not None else "NONE"
 
     return bpy.utils.units.to_string(system, LENGTH, value * _scale_length(), precision=_UNITLESS_PRECISION).strip()
+
+
+def format_time_ago(seconds: int) -> str:
+    if seconds < _SECONDS_PER_MINUTE:
+        return f"{seconds}s ago"
+
+    if seconds < _SECONDS_PER_HOUR:
+        return f"{seconds // _SECONDS_PER_MINUTE} min ago"
+
+    if seconds < _SECONDS_PER_DAY:
+        hours = seconds // _SECONDS_PER_HOUR
+
+        return f"{hours} hr ago" if hours == 1 else f"{hours} hrs ago"
+
+    days = seconds // _SECONDS_PER_DAY
+
+    return f"{days} day ago" if days == 1 else f"{days} days ago"
 
 
 def parse_length(text: str) -> float:

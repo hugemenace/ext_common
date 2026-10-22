@@ -30,7 +30,8 @@ ext_common/
 │                         run_operator, which runs an operator by idname with a typed result
 ├── preferences.py        get_preferences(kind)
 ├── preference_store.py   saves preferences to <id>_preferences.json and restores them
-├── polling.py            the ctx_* checks, poll_with_message, the named bundles of checks, and the context's objects
+├── polling.py            the ctx_* checks, poll_with_message, the named bundles of checks, the context's objects,
+│                         and the mode and select modes
 ├── keymaps.py            the binding table, its registration, the preference rows, and bindings a preference switches
 ├── ui.py                 the preference tabs, the About tab and the notices
 ├── planes.py             Plane from a matrix, the view, an element or three points; projection and rays
@@ -38,15 +39,17 @@ ext_common/
 ├── polygons.py           the point deepest inside a polygon, a port of polylabel
 ├── view_space.py         where points lead and which way they wind, as seen from the view
 ├── arrangements.py       splits crossing edges where they meet and fills the faces they enclose
-├── units.py              formats and parses lengths and angles in the scene's units
+├── units.py              formats and parses lengths and angles in the scene's units, and says how long ago a time was
 ├── drawing.py            GPU drawing for viewport overlays: points, lines, discs, fills, rounded rectangles
-├── meshes.py             mesh access, the edit-mode BMesh and its active elements, temporary evaluated meshes, UV maps,
-│                         edit-mode selections, clearing edge marks
+├── meshes.py             mesh access, the edit-mode BMesh and its active elements, the elements of a select mode,
+│                         linked groups of elements, temporary evaluated meshes, UV maps, edit-mode selections,
+│                         clearing edge marks
+├── caches.py             ObjectCache, a value built from an object's geometry, dropped when the geometry changes
 ├── edges.py              edge marks and face angles, an edge's other vertex, groups of selected edges, closed loops
 ├── uv_selection.py       the active UV layer, and the UV selection read and written in edit mode, with or without sync,
 │                         across Blender versions
 ├── bones.py              an object's armature and pose, and the pose bone selection across Blender versions
-├── curves.py             an object's curve
+├── curves.py             an object's curve, its control points and their selection
 ├── mesh_arrays.py        triangles, world-space vectors, UVs and attributes as flat numpy arrays
 ├── objects.py            creates, parents, aligns, measures, selects, duplicates and removes objects
 ├── attributes.py         mesh domains, and named attributes read and written in edit mode
@@ -84,7 +87,7 @@ ext_common/
 
 ## Testing
 
-- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators`, `polling` and `profiling`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
+- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators`, `polling`, `caches` and `profiling`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
 - **The Blender tests** in `test_blender.py` cover the rest.
   - `run_probe` zips `tests/addon/` with this repository's modules as its `common/`, installs it into a throwaway profile, enables it, and runs a script in the background.
   - The tests print labelled lines and assert on them.

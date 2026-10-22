@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 — 2026-10-22
+
+### Features
+
+- Add object caches, select mode and linked group helpers, curve control points and time ago formatting
+
 ## 1.7.0 — 2026-10-21
 
 ### Features

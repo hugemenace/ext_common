@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0 — 2026-10-23
+
+### Features
+
+- Add the select similar types each select mode accepts
+
 ## 1.8.0 — 2026-10-22
 
 ### Features

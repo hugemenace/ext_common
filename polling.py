@@ -65,6 +65,46 @@ def get_uv_select_mode(context: Context) -> str | None:
     return tool_settings.uv_select_mode
 
 
+# `mesh.select_similar` and `uv.select_similar` only accept the `type` values of
+# the current select mode, and setting any other value raises a `TypeError`. The
+# select modes are the ones `get_mesh_select_mode` and `get_uv_select_mode` give.
+MESH_SELECT_SIMILAR_TYPES: dict[str, frozenset[str]] = {
+    "VERTEX": frozenset({"VERT_NORMAL", "VERT_FACES", "VERT_GROUPS", "VERT_EDGES", "VERT_CREASE"}),
+    "EDGE": frozenset({
+        "EDGE_LENGTH", "EDGE_DIR", "EDGE_FACES", "EDGE_FACE_ANGLE", "EDGE_CREASE", "EDGE_BEVEL", "EDGE_SEAM",
+        "EDGE_SHARP", "EDGE_FREESTYLE",
+    }),
+    "FACE": frozenset({
+        "FACE_MATERIAL", "FACE_AREA", "FACE_SIDES", "FACE_PERIMETER", "FACE_NORMAL", "FACE_COPLANAR", "FACE_SMOOTH",
+        "FACE_FREESTYLE",
+    }),
+}
+
+UV_SELECT_SIMILAR_TYPES: dict[str, frozenset[str]] = {
+    "VERTEX": frozenset({"PIN"}),
+    "EDGE": frozenset({"PIN", "LENGTH", "LENGTH_3D"}),
+    "FACE": frozenset({"AREA", "AREA_3D", "MATERIAL", "OBJECT", "SIDES", "WINDING"}),
+    "ISLAND": frozenset({"AREA", "AREA_3D", "FACE"}),
+}
+
+SELECT_SIMILAR_TYPES: dict[str, dict[str, frozenset[str]]] = {
+    "mesh.select_similar": MESH_SELECT_SIMILAR_TYPES,
+    "uv.select_similar": UV_SELECT_SIMILAR_TYPES,
+}
+
+
+# `None` is an operator whose `type` values do not depend on the select mode.
+def select_similar_types(context: Context, idname: str) -> frozenset[str] | None:
+    types = SELECT_SIMILAR_TYPES.get(idname)
+
+    if types is None:
+        return None
+
+    select_mode = get_mesh_select_mode(context) if idname == "mesh.select_similar" else get_uv_select_mode(context)
+
+    return types.get(select_mode or "", frozenset())
+
+
 def ctx_is_object_mode(context: Context) -> bool:
     return context.mode == "OBJECT"
 

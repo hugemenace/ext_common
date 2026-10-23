@@ -221,6 +221,25 @@ def test_get_mesh_select_mode_gives_the_first_active_mode(flags: tuple[bool, boo
     assert polling.get_mesh_select_mode(context) == expected
 
 
+@pytest.mark.parametrize(("idname", "settings", "expected"), [
+    ("mesh.select_similar", {"mesh_select_mode": (False, True, True)}, polling.MESH_SELECT_SIMILAR_TYPES["EDGE"]),
+    ("uv.select_similar", {"uv_select_mode": "FACE"}, polling.UV_SELECT_SIMILAR_TYPES["FACE"]),
+    ("uv.select_similar", {"use_uv_select_sync": True}, polling.UV_SELECT_SIMILAR_TYPES["VERTEX"]),
+    ("uv.select_similar", {"use_uv_select_island": True}, polling.UV_SELECT_SIMILAR_TYPES["ISLAND"]),
+    ("object.select_similar", {}, None),
+])
+def test_select_similar_types_follow_the_select_mode(
+    idname: str, settings: dict[str, Any], expected: frozenset[str] | None,
+) -> None:
+    context = make_context(tool_settings=make_tool_settings(**settings))
+
+    assert polling.select_similar_types(context, idname) == expected
+
+
+def test_select_similar_types_are_empty_without_tool_settings() -> None:
+    assert polling.select_similar_types(make_context(tool_settings=None), "uv.select_similar") == frozenset()
+
+
 def test_object_accessors_return_each_context_member() -> None:
     active, edited, current = make_object(), make_object(), make_object()
     context = make_context(active_object=active, edit_object=edited, object=current)

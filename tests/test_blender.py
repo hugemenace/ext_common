@@ -196,6 +196,62 @@ print("DESELECTED", bpy.ops.wm.common_probe_say_hello.poll())
     assert lines["DESELECTED"] == "False"
 
 
+# Blender filters the `type` values when the operator's properties are set, so each value is
+# set on the properties the operator last ran with, in every select mode the tables have.
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_select_similar_types_are_the_ones_blender_accepts(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import polling
+
+tool_settings = bpy.context.tool_settings
+island_toggle = hasattr(tool_settings, "use_uv_select_island")
+bpy.ops.object.mode_set(mode="EDIT")
+
+
+def accepted(idname):
+    properties = bpy.context.window_manager.operator_properties_last(idname)
+    accepted = set()
+
+    for item in properties.bl_rna.properties["type"].enum_items:
+        try:
+            properties.type = item.identifier
+            accepted.add(item.identifier)
+        except TypeError:
+            pass
+
+    return accepted
+
+
+def check(idname):
+    expected = polling.select_similar_types(bpy.context, idname)
+    print("CHECKED" if accepted(idname) == expected else "MISMATCH", idname, sorted(expected))
+
+
+for flags in ((True, False, False), (False, True, False), (False, False, True)):
+    tool_settings.mesh_select_mode = flags
+    check("mesh.select_similar")
+
+    tool_settings.use_uv_select_sync = True
+    check("uv.select_similar")
+    tool_settings.use_uv_select_sync = False
+
+for mode in ("VERTEX", "EDGE", "FACE") if island_toggle else ("VERTEX", "EDGE", "FACE", "ISLAND"):
+    tool_settings.uv_select_mode = mode
+    check("uv.select_similar")
+
+if island_toggle:
+    tool_settings.use_uv_select_island = True
+    check("uv.select_similar")
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    checked = [line for line in completed.stdout.splitlines() if line.startswith(("CHECKED", "MISMATCH"))]
+
+    assert len(checked) == 10, completed.stdout
+    assert all(line.startswith("CHECKED") for line in checked), "\n".join(checked)
+
+
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
 def test_the_store_captures_values_kept_under_earlier_names(tmp_path: Path, variable: str) -> None:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.1 — 2026-10-24
+
+### Bug Fixes
+
+- Keep ModalProgress's timer annotation from Blender, which printed a traceback for each operator it registered
+
 ## 1.9.0 — 2026-10-23
 
 ### Features

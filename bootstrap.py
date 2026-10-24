@@ -11,15 +11,16 @@
 
 import os
 import bpy
+import sys
 import json
 
-from typing import Any
 from pathlib import Path
 from types import ModuleType
+from typing import Any, Callable
 from bpy.types import Context, UIPopupMenu
 
 from . import registration
-from .host import Host, Metadata, log, extension_id
+from .host import EXTENSION_ROOT, EXTENSION_PACKAGE_DEPTH, Host, Metadata, log, package, extension_id
 
 
 NATIVE_GROUP = "native"
@@ -72,6 +73,14 @@ def register(host: Host, modules: ModuleType) -> None:
     global _restart_pending, _reload_pending
 
     _reload_pending = False
+    other = _other_copy()
+
+    if other is not None:
+        _report_other_copy(host, other)
+        _registered.clear()
+
+        return
+
     groups = registration.discover_groups(modules.__path__, modules.__name__)
     _restart_pending = any(_name(group) == NATIVE_GROUP for group in groups) and _needs_restart(host.metadata)
 
@@ -127,10 +136,6 @@ def _restart_groups(groups: list[ModuleType]) -> list[ModuleType]:
 def _ask_for_restart(host: Host) -> None:
     log(f"Restart Blender to finish loading {version_string(host.metadata)}")
 
-    # Background Blender has no window for a popup, and opening one there crashes Blender.
-    if bpy.app.background:
-        return
-
     def draw(menu: UIPopupMenu, context: Context) -> None:
         layout = menu.layout
         assert layout is not None
@@ -138,6 +143,52 @@ def _ask_for_restart(host: Host) -> None:
         layout.label(text="Restart Blender to finish loading it")
         layout.separator()
         layout.operator("wm.quit_blender", text="Quit Blender", icon="QUIT")
+
+    _open_popup(host, draw)
+
+
+# Blender loads the copy of an extension from each repository as its own module, so an add-on installed from two
+# repositories is enabled twice. Both copies register the same class names, so a copy registers nothing if another
+# copy has already registered. Blender sets `__addon_enabled__` on an add-on's module once its `register` returns.
+def _other_copy() -> str | None:
+    own = package()
+
+    for name, module in list(sys.modules.items()):
+        parts = name.split(".")
+        is_copy = len(parts) == EXTENSION_PACKAGE_DEPTH and parts[0] == EXTENSION_ROOT and parts[-1] == extension_id()
+
+        if is_copy and name != own and getattr(module, "__addon_enabled__", False):
+            return parts[1]
+
+    return None
+
+
+def _report_other_copy(host: Host, repository: str) -> None:
+    name = _repository_name(repository)
+    loaded = f"{host.name} is already loaded from the {name} repository"
+    remove = "Remove one of the two copies, then restart Blender"
+    log(f"{loaded}. {remove}.")
+
+    def draw(menu: UIPopupMenu, context: Context) -> None:
+        layout = menu.layout
+        assert layout is not None
+        layout.label(text=loaded)
+        layout.label(text=remove)
+
+    _open_popup(host, draw)
+
+
+def _repository_name(repository: str) -> str:
+    preferences = bpy.context.preferences
+    repositories = preferences.extensions.repos if preferences is not None else []
+
+    return next((entry.name for entry in repositories if entry.module == repository), repository)
+
+
+def _open_popup(host: Host, draw: Callable[[UIPopupMenu, Context], None]) -> None:
+    # Background Blender has no window for a popup, and opening one there crashes Blender.
+    if bpy.app.background:
+        return
 
     def show() -> None:
         window_manager = bpy.context.window_manager

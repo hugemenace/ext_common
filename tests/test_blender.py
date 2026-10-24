@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ADDON = Path(__file__).resolve().parent / "addon"
 EXTENSION_ID = "common_probe"
 REPOSITORY = "user_default"
+SECOND_REPOSITORY = "second"
 BLENDERS = [variable for variable in ("BLENDER_MIN", "BLENDER_LATEST") if os.environ.get(variable)]
 
 ENABLE = f"""
@@ -1414,3 +1415,64 @@ print("RESTORED", sorted(obj.name for obj in context.selected_objects), context.
     assert "SCALE (-1.0, 1.0, 1.0) False" in completed.stdout
     assert "ALONE ['Cube'] Cube" in completed.stdout
     assert "RESTORED ['Cube', 'Light'] Light" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_a_copy_from_a_second_repository_registers_nothing(tmp_path: Path, variable: str) -> None:
+    blender = os.environ[variable]
+    profile = tmp_path / "profile"
+    archive = build_probe(tmp_path)
+    environment = {**os.environ, "BLENDER_USER_RESOURCES": str(profile)}
+    # If the profile has no `config` folder, `--command extension` reads a portable install's preferences instead.
+    (profile / "config").mkdir(parents=True)
+    commands = [
+        ["repo-add", "--name", "Second", "--directory", str(tmp_path / SECOND_REPOSITORY), SECOND_REPOSITORY],
+        ["install-file", "--repo", REPOSITORY, "--enable", str(archive)],
+        ["install-file", "--repo", SECOND_REPOSITORY, "--enable", str(archive)],
+    ]
+
+    for command in commands:
+        subprocess.run([blender, "--command", "extension", *command], env=environment, check=True, capture_output=True)
+
+    script = f"""
+import bpy
+import addon_utils
+import importlib
+
+
+def registered(repository):
+    return importlib.import_module(f"bl_ext.{{repository}}.{EXTENSION_ID}.common.bootstrap")._registered
+
+
+def show(label):
+    for repository in ("{REPOSITORY}", "{SECOND_REPOSITORY}"):
+        print(label, repository, len(registered(repository)))
+
+    operator = getattr(bpy.types, "WM_OT_{EXTENSION_ID}_say_hello", None)
+    print(label, "operator", operator.__module__.split(".")[1] if operator is not None else None)
+
+
+show("STARTUP")
+first = "{REPOSITORY}" if registered("{REPOSITORY}") else "{SECOND_REPOSITORY}"
+other = "{SECOND_REPOSITORY}" if first == "{REPOSITORY}" else "{REPOSITORY}"
+print("FIRST", first)
+addon_utils.disable(f"bl_ext.{{first}}.{EXTENSION_ID}", default_set=True)
+addon_utils.disable(f"bl_ext.{{other}}.{EXTENSION_ID}", default_set=True)
+addon_utils.enable(f"bl_ext.{{other}}.{EXTENSION_ID}", default_set=True)
+show("SWITCHED")
+"""
+    arguments = ["--background", "--python-exit-code", "1", "--python-expr", script]
+    completed = subprocess.run([blender, *arguments], env=environment, capture_output=True, text=True)
+    output = completed.stdout + completed.stderr
+
+    assert completed.returncode == 0, output
+    first = next(line.split()[1] for line in completed.stdout.splitlines() if line.startswith("FIRST "))
+    other = SECOND_REPOSITORY if first == REPOSITORY else REPOSITORY
+    names = {REPOSITORY: "User Default", SECOND_REPOSITORY: "Second"}
+    assert f"STARTUP {other} 0" in completed.stdout
+    assert f"STARTUP operator {first}" in completed.stdout
+    assert f"Common Probe is already loaded from the {names[first]} repository" in completed.stdout
+    assert f"SWITCHED operator {other}" in completed.stdout
+    assert "Traceback" not in output
+    assert "register_class" not in output

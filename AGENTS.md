@@ -114,6 +114,7 @@ ext_common/
   - **What registers then:** the groups up to and including `preferences`, except `native`, plus `postload`.
   - **What the user sees:** a popup, and `restart_pending()` makes `ui` show only the restart notice.
   - So a fresh install, a background run and CI never wait for a restart.
+- **Another copy.** Blender loads an extension from each repository as its own module, so the same add-on installed from two repositories is enabled twice, and both copies register the same class names. `bootstrap.register` registers nothing if another `bl_ext.<repository>.<id>` module has already registered, which Blender marks with `__addon_enabled__`. It logs which repository the other copy is in and opens a popup asking the user to remove one copy. A copy built before this check, such as an earlier closed release, still clashes if it loads second.
 - **The reload flag.** `ui.require_reload` is the update callback for a setting that only takes effect on register. It sets `bootstrap`'s reload flag, and the next `bootstrap.register` clears it, which covers Reload Scripts. Neither flag is a preference property.
 - **Preferences.** The `preferences` group registers the class through `PreferenceStore`. The store wraps every property's update callback, restores saved values without firing them, and saves after each change. It skips `SKIP_SAVE` properties.
 - **Keymaps.**

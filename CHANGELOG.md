@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.2 — 2026-10-24
+
+### Bug Fixes
+
+- Register nothing when another repository's copy of the add-on is already loaded, and ask the user to remove one
+
 ## 1.9.1 — 2026-10-24
 
 ### Bug Fixes

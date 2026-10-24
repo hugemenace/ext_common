@@ -32,7 +32,12 @@ PROGRESS_INTERVAL = 1.0 / 30.0
 # Blender only calls a modal operator's `modal` method when an event arrives,
 # so a timer sends events to check on work that runs in the background.
 class ModalProgress:
-    _progress_timer: Timer | None = None
+    # Blender resolves an operator's class annotations when it registers the operator, and `Timer` is only imported
+    # for type checking. So the type of `_progress_timer` is declared in a block only the type checker reads.
+    if TYPE_CHECKING:
+        _progress_timer: Timer | None
+
+    _progress_timer = None
     _progress_open: bool = False
 
     def begin_progress(self, context: Context) -> None:

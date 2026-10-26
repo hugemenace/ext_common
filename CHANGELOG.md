@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0 — 2026-10-26
+
+### Features
+
+- Count operator runs and menu opens and send anonymous usage stats, with a setting in the About tab
+
 ## 1.9.2 — 2026-10-24
 
 ### Bug Fixes

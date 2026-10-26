@@ -18,6 +18,7 @@ import subprocess
 from pathlib import Path
 
 from ..tooling.lib.smoke import smoke_test
+from .conftest import REJECTED_PATH, Service
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,11 +95,14 @@ def build_probe(directory: Path) -> Path:
     return archive
 
 
-def run_probe(blender: str, directory: Path, script: str) -> subprocess.CompletedProcess[str]:
+def run_probe(blender: str, directory: Path, script: str, online: bool = False) -> subprocess.CompletedProcess[str]:
     environment = {**os.environ, "BLENDER_USER_RESOURCES": str(directory / "profile")}
     install = ["--factory-startup", "--command", "extension", "install-file", "--repo", REPOSITORY]
     subprocess.run([blender, *install, str(build_probe(directory))], env=environment, check=True, capture_output=True)
-    arguments = ["--background", "--factory-startup", "--python-exit-code", "1", "--python-expr", ENABLE + script]
+    access = ["--online-mode"] if online else []
+    arguments = [
+        "--background", "--factory-startup", *access, "--python-exit-code", "1", "--python-expr", ENABLE + script,
+    ]
 
     return subprocess.run([blender, *arguments], env=environment, capture_output=True, text=True)
 
@@ -1476,3 +1480,175 @@ show("SWITCHED")
     assert f"SWITCHED operator {other}" in completed.stdout
     assert "Traceback" not in output
     assert "register_class" not in output
+
+
+# Background Blender never counts or sends, and the probe is a working copy, which never sends either.
+# So these scripts replace both checks, and send while they wait instead of on another thread.
+USAGE = f"""
+import json
+import time
+import types
+
+from bl_ext.{REPOSITORY}.{EXTENSION_ID} import HOST
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import usage_stats, usage_state
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.preferences import probe_preferences
+
+usage_stats._in_background = lambda: False
+usage_stats._stable_release = lambda host: True
+usage_stats._send = lambda url, beacon, done: done(usage_state.send(url, beacon))
+
+
+def begin(url="https://example.com/extensions/v1/beacon"):
+    usage_stats.ENDPOINT = url
+    usage_stats.stop()
+    usage_stats.start(HOST)
+
+
+def preferences():
+    return bpy.context.preferences.addons["bl_ext.{REPOSITORY}.{EXTENSION_ID}"].preferences
+
+
+def counts():
+    return usage_stats._state.counts()
+"""
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_finished_operators_and_opened_menus_are_counted_once(tmp_path: Path, variable: str) -> None:
+    script = USAGE + """
+begin()
+bpy.ops.wm.common_probe_count()
+bpy.ops.wm.common_probe_count()
+bpy.ops.wm.common_probe_cancel()
+bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_main")
+
+# An `invoke` that calls `execute` finishes twice on the same instance.
+operator = types.SimpleNamespace()
+usage_stats._counted(operator, "wm.common_probe_invoke", {"FINISHED"})
+usage_stats._counted(operator, "wm.common_probe_invoke", {"FINISHED"})
+usage_stats._counted(types.SimpleNamespace(), "wm.common_probe_invoke", {"RUNNING_MODAL"})
+
+print("COUNTS", json.dumps(counts(), sort_keys=True))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    expected = {"COMMON_PROBE_MT_main": 1, "wm.common_probe_count": 2, "wm.common_probe_invoke": 1}
+    assert f"COUNTS {json.dumps(expected, sort_keys=True)}" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_turning_the_setting_off_clears_the_counts_and_stops_counting(tmp_path: Path, variable: str) -> None:
+    script = USAGE + """
+begin()
+usage_stats._state.set_reported_version("1.0.0")
+bpy.ops.wm.common_probe_count()
+preferences().send_usage_stats = False
+print("SAVED", bpy.app.timers.is_registered(probe_preferences.STORE._timer))
+bpy.ops.wm.common_probe_count()
+print("OFF", counts(), usage_stats._state.reported_version())
+preferences().send_usage_stats = True
+bpy.ops.wm.common_probe_count()
+print("ON", counts())
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "SAVED True" in completed.stdout
+    assert "OFF {} 1.0.0" in completed.stdout
+    assert "ON {'wm.common_probe_count': 1}" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_nothing_is_counted_in_the_background_or_from_a_working_copy(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from bl_ext.{REPOSITORY}.{EXTENSION_ID} import HOST
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import usage_stats
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.operators.usage_operators import WM_OT_common_probe_count
+
+print("BACKGROUND", usage_stats._state, getattr(WM_OT_common_probe_count.execute, "_usage_wrapped", False))
+usage_stats._in_background = lambda: False
+usage_stats.start(HOST)
+print("WORKING COPY", usage_stats._state, getattr(WM_OT_common_probe_count.execute, "_usage_wrapped", False))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "BACKGROUND None False" in completed.stdout
+    assert "WORKING COPY None False" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_beacons_are_sent_and_rejected_counts_are_kept(tmp_path: Path, variable: str, service: Service) -> None:
+    script = USAGE + f"""
+begin("{service.url}/extensions/v1/beacon")
+bpy.ops.wm.common_probe_count()
+usage_stats._send_pending()
+print("ACCEPTED", counts(), usage_stats._state.reported_version())
+
+begin("{service.url}{REJECTED_PATH}")
+bpy.ops.wm.common_probe_count()
+usage_stats._send_pending()
+print("REJECTED", counts(), usage_stats._state.reported_version())
+print("BLENDER", ".".join(str(part) for part in bpy.app.version))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script, online=True)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "ACCEPTED {} 1.0.0" in completed.stdout
+    assert "REJECTED {'wm.common_probe_count': 1} 1.0.0" in completed.stdout
+
+    blender = completed.stdout.split("BLENDER ", 1)[1].split()[0]
+    common = {"addon": EXTENSION_ID, "version": "1.0.0", "blender": blender}
+    install, usage, rejected = service.received
+    assert install == {"event": "install", **common, "os": install["os"], "previous_version": None}
+    assert install["os"] in ("Linux", "Windows", "Darwin")
+    assert usage == {"event": "usage", **common, "os": install["os"], "counts": {"wm.common_probe_count": 1}}
+    assert rejected["counts"] == {"wm.common_probe_count": 1}
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_nothing_is_sent_while_online_access_is_off(tmp_path: Path, variable: str, service: Service) -> None:
+    script = USAGE + f"""
+begin("{service.url}/extensions/v1/beacon")
+bpy.ops.wm.common_probe_count()
+usage_stats._send_pending()
+print("OFFLINE", bpy.app.online_access, counts(), usage_stats._state.reported_version())
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "OFFLINE False {'wm.common_probe_count': 1} None" in completed.stdout
+    assert service.received == []
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_startup_drops_stale_counts_and_counts_from_an_earlier_version(tmp_path: Path, variable: str) -> None:
+    script = USAGE + """
+begin()
+path = usage_stats._state.path
+
+
+def saved(version, age):
+    path.write_text(json.dumps({"reported_version": version, "saved_at": int(time.time()) - age, "counts": {"x": 1}}))
+    usage_stats._send_at_startup()
+
+    return counts()
+
+
+print("RECENT", saved("1.0.0", 60))
+print("STALE", saved("1.0.0", 2 * 60 * 60))
+print("EARLIER VERSION", saved("0.9.0", 60))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "RECENT {'x': 1}" in completed.stdout
+    assert "STALE {}" in completed.stdout
+    assert "EARLIER VERSION {}" in completed.stdout

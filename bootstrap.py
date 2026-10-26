@@ -19,7 +19,7 @@ from types import ModuleType
 from typing import Any, Callable
 from bpy.types import Context, UIPopupMenu
 
-from . import registration
+from . import usage_stats, registration
 from .host import EXTENSION_ROOT, EXTENSION_PACKAGE_DEPTH, Host, Metadata, log, package, extension_id
 
 
@@ -91,8 +91,13 @@ def register(host: Host, modules: ModuleType) -> None:
     registration.register_groups(groups)
     _registered[:] = groups
 
+    # Until Blender restarts, most of the add-on's operators are not registered, so nothing is counted.
+    if not _restart_pending:
+        usage_stats.start(host)
+
 
 def unregister() -> None:
+    usage_stats.stop()
     registration.unregister_groups(_registered)
     _registered.clear()
 

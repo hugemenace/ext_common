@@ -33,7 +33,9 @@ ext_common/
 ├── polling.py            the ctx_* checks, poll_with_message, the named bundles of checks, the context's objects,
 │                         and the mode and select modes
 ├── keymaps.py            the binding table, its registration, the preference rows, and bindings a preference switches
-├── ui.py                 the preference tabs, the About tab and the notices
+├── ui.py                 the preference tabs, the About tab and its usage stats setting, and the notices
+├── usage_stats.py        the usage stats: the preferences mixin, counting operators and menus, the sends
+├── usage_state.py        the usage stats file shared by Blender sessions, the beacons, and sending them
 ├── planes.py             Plane from a matrix, the view, an element or three points; projection and rays
 ├── circles.py            the circumcentre of three points, and points on a circle
 ├── polygons.py           the point deepest inside a polygon, a port of polylabel
@@ -79,7 +81,7 @@ ext_common/
   - imports are relative only, and nothing assumes the package's own name;
   - module-level state belongs to one add-on, which is why `bootstrap` and `keymaps` can keep it;
   - no Blender class is registered with a fixed idname.
-- **The `Host` record** carries everything an add-on is named or linked by: its display name, `METADATA`, support URL and About links. Functions that need it take it as an argument. The package, extension ID and root are derived from this module's own path in `host.py`, so they're never passed in.
+- **The `Host` record** carries everything an add-on is named or linked by: its display name, `METADATA`, support URL and About links. Functions that need it take it as an argument. Constants that are shared across every add-on, such as the usage stats service's address, are kept in `common` itself, so each has one source and cannot drift between add-ons. The package, extension ID and root are derived from this module's own path in `host.py`, so they're never passed in.
 - **Generic code belongs here.** It's the standard library of the add-ons: anything that isn't tied to one add-on's own features, such as poll checks, maths and geometry helpers. That holds even while only one add-on uses it, since others, and add-ons still to come, will. Only code that plainly belongs to one add-on stays in it, such as Relay's utilities.
 - **Public names are permanent within a major version.** Every add-on calls them, so renaming or removing one, or changing its parameters, is a breaking change: a `!` commit and a new major version.
 - **Blender assumptions are measured.** Before relying on how Blender behaves, check it headlessly on 4.5.0 and on the latest release, not 4.5 alone. Behaviour has differed between them, as the keymap notes below show.
@@ -87,7 +89,7 @@ ext_common/
 
 ## Testing
 
-- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators`, `polling`, `caches` and `profiling`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
+- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators`, `polling`, `caches`, `profiling` and `usage_state`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
   - A class that Blender registers, or a mixin for one, can't name those types in its class annotations, even with `from __future__ import annotations`. Blender resolves the annotations while registering, and prints a traceback for a name it can't find. Declare such an attribute's type in an `if TYPE_CHECKING:` block in the class, as `ModalProgress` does.
 - **The Blender tests** in `test_blender.py` cover the rest.
   - `run_probe` zips `tests/addon/` with this repository's modules as its `common/`, installs it into a throwaway profile, enables it, and runs a script in the background.
@@ -115,6 +117,12 @@ ext_common/
   - **What the user sees:** a popup, and `restart_pending()` makes `ui` show only the restart notice.
   - So a fresh install, a background run and CI never wait for a restart.
 - **Another copy.** Blender loads an extension from each repository as its own module, so the same add-on installed from two repositories is enabled twice, and both copies register the same class names. `bootstrap.register` registers nothing if another `bl_ext.<repository>.<id>` module has already registered, which Blender marks with `__addon_enabled__`. It logs which repository the other copy is in and opens a popup asking the user to remove one copy. A copy built before this check, such as an earlier closed release, still clashes if it loads second.
+- **Usage stats.** An add-on sends anonymous usage stats if its preferences class inherits `usage_stats.UsageStatsPreferences`, which adds the `send_usage_stats` setting. Every add-on sends to the same service, so its address, `ENDPOINT`, and its privacy page are constants in `usage_stats`. The About tab draws the setting with a link to the privacy page.
+  - **When:** `bootstrap.register` calls `usage_stats.start` after a full registration, and `unregister` calls `stop`. Nothing is counted or sent in background Blender, from a working copy (`METADATA` has no hash) or from a prerelease (it has a rev), or while the setting is off. Nothing is sent while `bpy.app.online_access` is off, and both are checked before every send.
+  - **Operators:** `start` wraps the `execute`, `invoke` and `modal` of every operator the add-on registers, and counts a run that finishes, once per run. An operator opts out with `count_usage = False`. The add-on's own operator that opens its menus opts out and calls `usage_stats.count_menu(name)`, so the menu is counted instead. Blender passes an operator method its arguments by the number of parameters the function declares, so each wrapper declares the same ones.
+  - **The file:** `usage_stats.json` in the add-on's `extension_path_user` folder holds the version last reported and the counts. Blender removes the folder when the extension is uninstalled, so a reinstall is a fresh install, and keeps it through an update. Every change is a locked read and write of the file, so two Blender sessions merge their counts.
+  - **Sends:** at startup and then hourly, on another thread. An install beacon is sent until one is accepted for the running version. Counts are taken out of the file for a send and put back if it fails. At startup, saved counts older than an hour, or from an earlier version, are dropped.
+  - **The store:** `PreferenceStore` copies properties a class inherits from a mixin onto the class with its chained callback, so a change to the setting is saved straight away. Blender uses the class's own declaration in place of the mixin's.
 - **The reload flag.** `ui.require_reload` is the update callback for a setting that only takes effect on register. It sets `bootstrap`'s reload flag, and the next `bootstrap.register` clears it, which covers Reload Scripts. Neither flag is a preference property.
 - **Preferences.** The `preferences` group registers the class through `PreferenceStore`. The store wraps every property's update callback, restores saved values without firing them, and saves after each change. It skips `SKIP_SAVE` properties.
 - **Keymaps.**

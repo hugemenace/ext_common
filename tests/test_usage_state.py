@@ -1,0 +1,170 @@
+#  ██████╗ ██████╗ ███╗   ███╗███╗   ███╗ ██████╗ ███╗   ██╗
+# ██╔════╝██╔═══██╗████╗ ████║████╗ ████║██╔═══██╗████╗  ██║
+# ██║     ██║   ██║██╔████╔██║██╔████╔██║██║   ██║██╔██╗ ██║
+# ██║     ██║   ██║██║╚██╔╝██║██║╚██╔╝██║██║   ██║██║╚██╗██║
+# ╚██████╗╚██████╔╝██║ ╚═╝ ██║██║ ╚═╝ ██║╚██████╔╝██║ ╚████║
+#  ╚═════╝ ╚═════╝ ╚═╝     ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
+# Extension Common: Shared runtime code for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import json
+import pytest
+import threading
+
+from pathlib import Path
+
+from .. import usage_state
+from .conftest import Service
+from ..usage_state import (
+    STALE_AFTER, MAX_NAMES_PER_BEACON, Build, UsageState, send, usage_beacon, install_beacon, send_in_background,
+)
+
+
+BUILD = Build("relay", "1.1.0", "4.5.1", "Linux")
+PATH = "/extensions/v1/beacon"
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1_000_000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def state(tmp_path: Path, clock: Clock | None = None) -> UsageState:
+    return UsageState(tmp_path / usage_state.STATE_NAME, clock or Clock())
+
+
+def test_counts_are_added_and_saved(tmp_path: Path) -> None:
+    usage = state(tmp_path)
+    usage.add("object.relay_link")
+    usage.add("object.relay_link")
+    usage.add("RELAY_MT_pie")
+
+    assert usage.counts() == {"object.relay_link": 2, "RELAY_MT_pie": 1}
+    assert json.loads(usage.path.read_text(encoding="utf-8"))["counts"] == usage.counts()
+
+
+def test_two_sessions_sharing_the_file_both_keep_their_counts(tmp_path: Path) -> None:
+    first, second = state(tmp_path), state(tmp_path)
+    first.add("object.relay_link")
+    second.add("object.relay_link")
+    second.add("RELAY_MT_pie")
+    first.add("RELAY_MT_pie")
+
+    assert first.counts() == {"object.relay_link": 2, "RELAY_MT_pie": 2}
+
+
+def test_claimed_counts_leave_the_file_until_they_are_restored(tmp_path: Path) -> None:
+    usage = state(tmp_path)
+    usage.add("object.relay_link")
+    claimed = usage.claim()
+
+    assert claimed == {"object.relay_link": 1}
+    assert usage.counts() == {}
+
+    usage.add("object.relay_link")
+    usage.restore(claimed)
+
+    assert usage.counts() == {"object.relay_link": 2}
+
+
+def test_a_claim_takes_at_most_one_beacons_worth_of_names(tmp_path: Path) -> None:
+    usage = state(tmp_path)
+    usage.restore({f"object.relay_{index}": 1 for index in range(MAX_NAMES_PER_BEACON + 5)})
+
+    assert len(usage.claim()) == MAX_NAMES_PER_BEACON
+    assert len(usage.claim()) == 5
+
+
+def test_stale_counts_are_dropped_and_recent_ones_kept(tmp_path: Path) -> None:
+    clock = Clock()
+    usage = state(tmp_path, clock)
+    usage.add("object.relay_link")
+    clock.now += STALE_AFTER - 1
+    usage.drop_stale()
+
+    assert usage.counts() == {"object.relay_link": 1}
+
+    clock.now += 1
+    usage.drop_stale()
+
+    assert usage.counts() == {}
+
+
+def test_clearing_keeps_the_reported_version(tmp_path: Path) -> None:
+    usage = state(tmp_path)
+    usage.set_reported_version("1.1.0")
+    usage.add("object.relay_link")
+    usage.clear()
+
+    assert usage.counts() == {}
+    assert usage.reported_version() == "1.1.0"
+
+
+def test_a_missing_or_damaged_file_starts_empty(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    messages: list[str] = []
+    monkeypatch.setattr(usage_state, "log", messages.append)
+    usage = state(tmp_path)
+
+    assert usage.reported_version() is None
+    assert usage.counts() == {}
+
+    usage.path.write_text("{", encoding="utf-8")
+
+    assert usage.counts() == {}
+    assert len(messages) == 1
+
+    usage.path.write_text('{"counts": {"object.relay_link": "3", "RELAY_MT_pie": true, "": 2}}', encoding="utf-8")
+
+    assert usage.counts() == {"": 2}
+
+
+def test_beacons_carry_exactly_the_documented_fields() -> None:
+    assert install_beacon(BUILD, None) == {
+        "event": "install",
+        "addon": "relay",
+        "version": "1.1.0",
+        "blender": "4.5.1",
+        "os": "Linux",
+        "previous_version": None,
+    }
+    assert usage_beacon(BUILD, {"object.relay_link": 2}) == {
+        "event": "usage",
+        "addon": "relay",
+        "version": "1.1.0",
+        "blender": "4.5.1",
+        "os": "Linux",
+        "counts": {"object.relay_link": 2},
+    }
+
+
+def test_a_beacon_is_sent_as_json(service: Service) -> None:
+    assert send(service.url + PATH, install_beacon(BUILD, "1.0.0"))
+    assert service.received == [install_beacon(BUILD, "1.0.0")]
+    assert service.content_types == ["application/json"]
+
+
+def test_a_rejected_or_unreachable_send_fails_quietly(service: Service) -> None:
+    service.status = 400
+
+    assert not send(service.url + PATH, install_beacon(BUILD, None))
+    assert not send("http://127.0.0.1:9/extensions/v1/beacon", install_beacon(BUILD, None), timeout=2)
+    assert not send("not a url", install_beacon(BUILD, None))
+
+
+def test_a_background_send_reports_whether_it_was_accepted(service: Service) -> None:
+    results: list[bool] = []
+    done = threading.Event()
+
+    def finished(accepted: bool) -> None:
+        results.append(accepted)
+        done.set()
+
+    send_in_background(service.url + PATH, usage_beacon(BUILD, {"object.relay_link": 1}), finished)
+
+    assert done.wait(timeout=5)
+    assert results == [True]

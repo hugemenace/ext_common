@@ -1,0 +1,182 @@
+#  ██████╗ ██████╗ ███╗   ███╗███╗   ███╗ ██████╗ ███╗   ██╗
+# ██╔════╝██╔═══██╗████╗ ████║████╗ ████║██╔═══██╗████╗  ██║
+# ██║     ██║   ██║██╔████╔██║██╔████╔██║██║   ██║██╔██╗ ██║
+# ██║     ██║   ██║██║╚██╔╝██║██║╚██╔╝██║██║   ██║██║╚██╗██║
+# ╚██████╗╚██████╔╝██║ ╚═╝ ██║██║ ╚═╝ ██║╚██████╔╝██║ ╚████║
+#  ╚═════╝ ╚═════╝ ╚═╝     ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
+# Extension Common: Shared runtime code for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import json
+import time
+import threading
+import urllib.request
+
+from typing import Any
+from pathlib import Path
+from dataclasses import dataclass
+from collections.abc import Callable
+
+from .host import log
+
+
+STATE_NAME = "usage_stats.json"
+VERSION_KEY = "reported_version"
+SAVED_AT_KEY = "saved_at"
+COUNTS_KEY = "counts"
+TEMPORARY_SUFFIX = ".tmp"
+
+# If saved counts are older than this, the session that made them ended without sending them, so they are dropped.
+STALE_AFTER = 60 * 60
+
+# The service writes one row for each name in a beacon, and accepts at most 200 names in one beacon.
+MAX_NAMES_PER_BEACON = 200
+
+SEND_TIMEOUT = 10
+USER_AGENT = "hugemenace-ext-common"
+
+
+@dataclass(frozen=True)
+class Build:
+    addon: str
+    version: str
+    blender: str
+    os: str
+
+
+# Two Blender sessions can share the file, so every change reads the file, applies the change and writes it back
+# while holding the lock. A send finishes on another thread, so the changes it makes afterwards take the lock too.
+class UsageState:
+    def __init__(self, path: Path, clock: Callable[[], float] = time.time) -> None:
+        self.path = path
+        self.clock = clock
+        self._lock = threading.Lock()
+
+    def reported_version(self) -> str | None:
+        with self._lock:
+            version = self._read().get(VERSION_KEY)
+
+        return version if isinstance(version, str) else None
+
+    def set_reported_version(self, version: str) -> None:
+        with self._lock:
+            data = self._read()
+            data[VERSION_KEY] = version
+            self._write(data)
+
+    def add(self, name: str) -> None:
+        self.restore({name: 1})
+
+    def counts(self) -> dict[str, int]:
+        with self._lock:
+            return _counts(self._read())
+
+    def claim(self, limit: int = MAX_NAMES_PER_BEACON) -> dict[str, int]:
+        with self._lock:
+            data = self._read()
+            counts = _counts(data)
+            claimed = dict(list(counts.items())[:limit])
+            data[COUNTS_KEY] = {name: count for name, count in counts.items() if name not in claimed}
+            self._write(data)
+
+        return claimed
+
+    def restore(self, counts: dict[str, int]) -> None:
+        with self._lock:
+            data = self._read()
+            merged = _counts(data)
+
+            for name, count in counts.items():
+                merged[name] = merged.get(name, 0) + count
+
+            data[COUNTS_KEY] = merged
+            data[SAVED_AT_KEY] = int(self.clock())
+            self._write(data)
+
+    def clear(self) -> None:
+        with self._lock:
+            data = self._read()
+            data[COUNTS_KEY] = {}
+            self._write(data)
+
+    def drop_stale(self) -> None:
+        with self._lock:
+            data = self._read()
+            saved_at = data.get(SAVED_AT_KEY)
+
+            if isinstance(saved_at, int) and self.clock() - saved_at < STALE_AFTER:
+                return
+
+            data[COUNTS_KEY] = {}
+            self._write(data)
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError) as error:
+            log(f"Couldn't read {self.path}: {error}")
+
+            return {}
+
+        return data if isinstance(data, dict) else {}
+
+    # The data is written to a temporary file that then replaces the
+    # real one, so a crash part way through leaves the old file intact.
+    def _write(self, data: dict[str, Any]) -> None:
+        temporary = self.path.with_name(self.path.name + TEMPORARY_SUFFIX)
+
+        try:
+            temporary.write_text(json.dumps(data), encoding="utf-8")
+            temporary.replace(self.path)
+        except OSError as error:
+            log(f"Couldn't save {self.path}: {error}")
+
+
+def install_beacon(build: Build, previous_version: str | None) -> dict[str, Any]:
+    return {"event": "install", **_fields(build), "previous_version": previous_version}
+
+
+def usage_beacon(build: Build, counts: dict[str, int]) -> dict[str, Any]:
+    return {"event": "usage", **_fields(build), "counts": counts}
+
+
+# Sending can fail for many reasons, and none of them may reach the user, so every failure is reported as `False`.
+def send(url: str, beacon: dict[str, Any], timeout: float = SEND_TIMEOUT) -> bool:
+    body = json.dumps(beacon).encode("utf-8")
+    headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
+
+    try:
+        request = urllib.request.Request(url, data=body, headers=headers, method="POST")
+
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status: int = response.status
+    except (OSError, ValueError):
+        return False
+
+    return 200 <= status < 300
+
+
+def send_in_background(url: str, beacon: dict[str, Any], done: Callable[[bool], None]) -> None:
+    thread = threading.Thread(target=lambda: done(send(url, beacon)), daemon=True)
+    thread.start()
+
+
+def _fields(build: Build) -> dict[str, str]:
+    return {"addon": build.addon, "version": build.version, "blender": build.blender, "os": build.os}
+
+
+def _counts(data: dict[str, Any]) -> dict[str, int]:
+    counts = data.get(COUNTS_KEY)
+
+    if not isinstance(counts, dict):
+        return {}
+
+    return {name: count for name, count in counts.items() if isinstance(name, str) and _is_count(count)}
+
+
+def _is_count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0

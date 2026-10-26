@@ -1,0 +1,226 @@
+#  ██████╗ ██████╗ ███╗   ███╗███╗   ███╗ ██████╗ ███╗   ██╗
+# ██╔════╝██╔═══██╗████╗ ████║████╗ ████║██╔═══██╗████╗  ██║
+# ██║     ██║   ██║██╔████╔██║██╔████╔██║██║   ██║██╔██╗ ██║
+# ██║     ██║   ██║██║╚██╔╝██║██║╚██╔╝██║██║   ██║██║╚██╗██║
+# ╚██████╗╚██████╔╝██║ ╚═╝ ██║██║ ╚═╝ ██║╚██████╔╝██║ ╚████║
+#  ╚═════╝ ╚═════╝ ╚═╝     ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
+# Extension Common: Shared runtime code for Huge Menace's Blender extensions
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import bpy
+import platform
+
+from typing import Any
+from pathlib import Path
+from bpy.props import BoolProperty
+from collections.abc import Callable
+from bpy.types import Context, Operator, AddonPreferences
+
+from .host import Host, package
+from .usage_state import STATE_NAME, Build, UsageState, send_in_background, usage_beacon, install_beacon
+
+
+ENDPOINT = "https://telemetry.hugemenace.co/extensions/v1/beacon"
+PRIVACY_PAGE = "https://telemetry.hugemenace.co/"
+
+PREFERENCE = "send_usage_stats"
+DESCRIPTION = (
+    "Send the extension's version, Blender's version, the operating system, and how many times each of the "
+    "extension's tools and menus is used. Nothing that identifies you is sent"
+)
+OPT_OUT = "count_usage"
+COUNTED = "_usage_counted"
+WRAPPED = "_usage_wrapped"
+
+# The first send waits until Blender has finished starting, and later sends follow at this interval.
+STARTUP_DELAY = 5.0
+SEND_INTERVAL = 60.0 * 60.0
+
+_host: Host | None = None
+_state: UsageState | None = None
+
+# A send finishes on another thread, so the tests replace this with a send that finishes before it returns.
+_send: Callable[[str, dict[str, Any], Callable[[bool], None]], None] = send_in_background
+
+
+def _on_toggle(preferences: AddonPreferences, context: Context) -> None:
+    if _state is not None and not getattr(preferences, PREFERENCE, True):
+        _state.clear()
+
+
+# An add-on's preferences class inherits this to offer the setting, and nothing is counted or sent without it.
+class UsageStatsPreferences:
+    send_usage_stats: BoolProperty(
+        name="Send anonymous usage stats", description=DESCRIPTION, default=True, update=_on_toggle,
+    )
+
+
+def start(host: Host) -> None:
+    global _host, _state
+
+    if _in_background() or not _stable_release(host):
+        return
+
+    _host = host
+    _state = UsageState(Path(bpy.utils.extension_path_user(package(), create=True)) / STATE_NAME)
+    _wrap_operators()
+    bpy.app.timers.register(_send_at_startup, first_interval=STARTUP_DELAY, persistent=True)
+    bpy.app.timers.register(_send_hourly, first_interval=SEND_INTERVAL, persistent=True)
+
+
+def stop() -> None:
+    global _host, _state
+
+    for timer in (_send_at_startup, _send_hourly):
+        if bpy.app.timers.is_registered(timer):
+            bpy.app.timers.unregister(timer)
+
+    _host = None
+    _state = None
+
+
+# An add-on's own operator that opens one of its menus calls this, and opts out of being counted itself.
+def count_menu(name: str) -> None:
+    if _state is not None and _counting():
+        _state.add(name)
+
+
+def _in_background() -> bool:
+    return bpy.app.background
+
+
+# A packaged build has its commit hash stamped into `METADATA`, and a prerelease has a rev number.
+# Neither a working copy nor a prerelease sends anything, so testing never adds to the numbers.
+def _stable_release(host: Host) -> bool:
+    return host.metadata["hash"] is not None and host.metadata["rev"] is None
+
+
+def _counting() -> bool:
+    preferences = bpy.context.preferences
+
+    if preferences is None:
+        return False
+
+    addon = preferences.addons.get(package())
+
+    return addon is not None and bool(getattr(addon.preferences, PREFERENCE, False))
+
+
+def _sending() -> bool:
+    return _counting() and bpy.app.online_access
+
+
+def _build(host: Host) -> Build:
+    version = ".".join(str(part) for part in host.metadata["version"])
+    blender = ".".join(str(part) for part in bpy.app.version)
+
+    return Build(package().rpartition(".")[2], version, blender, platform.system())
+
+
+# Counts saved by a session that ended without sending them are dropped once they are stale. If
+# the version changed, the saved counts are from the earlier version, so they are dropped too.
+def _send_at_startup() -> None:
+    if _state is None:
+        return None
+
+    _state.drop_stale()
+
+    if _host is not None and _state.reported_version() != _build(_host).version:
+        _state.clear()
+
+    _send_pending()
+
+    return None
+
+
+def _send_hourly() -> float | None:
+    if _state is None:
+        return None
+
+    _send_pending()
+
+    return SEND_INTERVAL
+
+
+# The install beacon is sent until the service accepts it, so a failed send is tried again later. Counts are taken out
+# of the file while they are sent, so another Blender session cannot send them too, and are put back if the send fails.
+def _send_pending() -> None:
+    state, host = _state, _host
+
+    if state is None or host is None or not _sending():
+        return
+
+    build = _build(host)
+    previous = state.reported_version()
+
+    if previous != build.version:
+        def installed(accepted: bool) -> None:
+            if accepted:
+                state.set_reported_version(build.version)
+
+        _send(ENDPOINT, install_beacon(build, previous), installed)
+
+    counts = state.claim()
+
+    if not counts:
+        return
+
+    def sent(accepted: bool) -> None:
+        if not accepted:
+            state.restore(counts)
+
+    _send(ENDPOINT, usage_beacon(build, counts), sent)
+
+
+# Blender passes an operator method its arguments by the number of parameters the
+# function declares, so each wrapper declares the same parameters as the method it wraps.
+def _wrap_operators() -> None:
+    prefix = f"{package()}."
+
+    for name in dir(bpy.types):
+        cls = getattr(bpy.types, name, None)
+
+        if not isinstance(cls, type) or not issubclass(cls, Operator) or not cls.__module__.startswith(prefix):
+            continue
+
+        if not getattr(cls, OPT_OUT, True):
+            continue
+
+        for method in ("execute", "invoke", "modal"):
+            original = getattr(cls, method, None)
+
+            if original is not None and not getattr(original, WRAPPED, False):
+                setattr(cls, method, _wrapped(cls, method, original))
+
+
+def _wrapped(cls: type, method: str, original: Callable[..., Any]) -> Callable[..., Any]:
+    idname: str = getattr(cls, "bl_idname", cls.__name__)
+
+    if method == "execute":
+        def execute(self: Operator, context: Context) -> Any:
+            return _counted(self, idname, original(self, context))
+
+        wrapper: Callable[..., Any] = execute
+    else:
+        def with_event(self: Operator, context: Context, event: Any) -> Any:
+            return _counted(self, idname, original(self, context, event))
+
+        wrapper = with_event
+
+    setattr(wrapper, WRAPPED, True)
+
+    return wrapper
+
+
+# An operator's `invoke` often calls its `execute`, and a modal operator finishes in `modal`
+# after `invoke`. The instance is marked once it is counted, so each run is counted once.
+def _counted(operator: Operator, idname: str, result: Any) -> Any:
+    if "FINISHED" not in result or getattr(operator, COUNTED, False) or _state is None or not _counting():
+        return result
+
+    setattr(operator, COUNTED, True)
+    _state.add(idname)
+
+    return result

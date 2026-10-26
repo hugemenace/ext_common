@@ -11,6 +11,7 @@
 
 import bpy
 import json
+import inspect
 
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
@@ -69,9 +70,12 @@ class PreferenceStore:
     def path(self) -> Path:
         return Path(bpy.utils.user_resource("CONFIG", create=True)) / f"{host.extension_id()}{FILE_SUFFIX}"
 
+    # Properties that the class inherits from a mixin are copied onto the class with
+    # the chained callback, which Blender uses in place of the mixin's own declaration.
     def register(self) -> None:
         self._annotations = dict(self.kind.__annotations__)
-        self.kind.__annotations__ = {name: self._chained(value) for name, value in self._annotations.items()}
+        annotations = {**_mixin_annotations(self.kind), **self._annotations}
+        self.kind.__annotations__ = {name: self._chained(value) for name, value in annotations.items()}
         bpy.utils.register_class(self.kind)
         self._load()
 
@@ -184,6 +188,16 @@ class PreferenceStore:
             temporary.replace(path)
         except OSError as error:
             host.log(f"Couldn't save {path}: {error}")
+
+
+def _mixin_annotations(kind: type) -> dict[str, Any]:
+    annotations: dict[str, Any] = {}
+
+    for base in reversed(kind.__mro__[1:]):
+        if base is not object and not issubclass(base, bpy.types.bpy_struct):
+            annotations.update(inspect.get_annotations(base))
+
+    return annotations
 
 
 def _saved(preferences: AddonPreferences) -> Iterator[Property]:

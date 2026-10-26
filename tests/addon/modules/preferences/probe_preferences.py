@@ -18,6 +18,7 @@ from ... import HOST
 from ...common import ui
 from ..lib import keymap
 from ...common.host import package
+from ...common.usage_stats import UsageStatsPreferences
 from ...common.preference_store import PreferenceStore, PreviousName
 
 
@@ -43,7 +44,7 @@ TABS = (
 )
 
 
-class ProbePreferences(bpy.types.AddonPreferences):
+class ProbePreferences(UsageStatsPreferences, bpy.types.AddonPreferences):
     bl_idname = package()
 
     tab: ui.tab_property(TABS)

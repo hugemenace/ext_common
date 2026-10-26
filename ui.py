@@ -16,8 +16,8 @@ from bpy.props import EnumProperty
 from collections.abc import Callable, Sequence
 from bpy.types import Context, UILayout, AddonPreferences
 
-from . import keymaps, bootstrap
 from .host import Host, Icon, log, root
+from . import keymaps, bootstrap, usage_stats
 
 
 TAB_PROPERTY = "tab"
@@ -72,6 +72,7 @@ def keymap_tab(host: Host, modes: Sequence[keymaps.Mode], bindings: Sequence[key
 def about_tab(host: Host) -> Tab:
     def draw(layout: UILayout, preferences: AddonPreferences) -> None:
         draw_about(layout, host)
+        draw_usage_stats(layout, preferences)
 
     return Tab("ABOUT", "About", "INFO", "Version, links and licensing", draw)
 
@@ -133,6 +134,17 @@ def draw_about(layout: UILayout, host: Host) -> None:
 
     for line in credits(manifest):
         footer.label(text=line)
+
+
+def draw_usage_stats(layout: UILayout, preferences: AddonPreferences) -> None:
+    if not hasattr(preferences, usage_stats.PREFERENCE):
+        return
+
+    layout.separator()
+    row = layout.row()
+    row.prop(preferences, usage_stats.PREFERENCE)
+    button = row.operator("wm.url_open", text="What Is Sent", icon="URL")
+    button.url = usage_stats.PRIVACY_PAGE
 
 
 def credits(manifest: dict[str, Any]) -> list[str]:

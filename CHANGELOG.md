@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.1 — 2026-10-27
+
+### Bug Fixes
+
+- Send usage counts again later when Cloudflare turns them away
+- Send the usage counts left by a session that ended within the last day
+- Count only the add-on's own menus in the usage stats
+
 ## 1.11.0 — 2026-10-27
 
 ### Features

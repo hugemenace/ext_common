@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0 — 2026-10-27
+
+### Features
+
+- Send usage stats from prereleases and locally built zips to the staging service, and from formal releases to production
+
+### Bug Fixes
+
+- Drop usage counts the service rejects, and never treat a redirect as an accepted send
+
 ## 1.10.0 — 2026-10-26
 
 ### Features

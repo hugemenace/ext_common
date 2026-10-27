@@ -19,10 +19,13 @@ from collections.abc import Callable
 from bpy.types import Context, Operator, AddonPreferences
 
 from .host import Host, package
-from .usage_state import STATE_NAME, Build, Outcome, UsageState, send_in_background, usage_beacon, install_beacon
+from .usage_state import (
+    STATE_NAME, STAGING_STATE_NAME, Build, Outcome, UsageState, send_in_background, usage_beacon, install_beacon,
+)
 
 
-ENDPOINT = "https://telemetry.hugemenace.co/extensions/v1/beacon"
+PRODUCTION_ENDPOINT = "https://telemetry.hugemenace.co/extensions/v1/beacon"
+STAGING_ENDPOINT = "https://telemetry-staging.hugemenace.co/extensions/v1/beacon"
 PRIVACY_PAGE = "https://telemetry.hugemenace.co/"
 
 PREFERENCE = "send_usage_stats"
@@ -60,11 +63,15 @@ class UsageStatsPreferences:
 def start(host: Host) -> None:
     global _host, _state
 
-    if _in_background() or not _stable_release(host):
+    if _in_background() or not _packaged(host):
         return
 
     _host = host
-    _state = UsageState(Path(bpy.utils.extension_path_user(package(), create=True)) / STATE_NAME)
+
+    # A prerelease has the same version as the stable release it leads up to. Staging keeps its own file, so a
+    # version reported to staging is still reported to production, and counts are never sent to the wrong service.
+    name = STATE_NAME if host.metadata["formal_release"] else STAGING_STATE_NAME
+    _state = UsageState(Path(bpy.utils.extension_path_user(package(), create=True)) / name)
     _wrap_operators()
     bpy.app.timers.register(_send_at_startup, first_interval=STARTUP_DELAY, persistent=True)
     bpy.app.timers.register(_send_hourly, first_interval=SEND_INTERVAL, persistent=True)
@@ -91,10 +98,15 @@ def _in_background() -> bool:
     return bpy.app.background
 
 
-# A packaged build has its commit hash stamped into `METADATA`, and a prerelease has a rev number.
-# Neither a working copy nor a prerelease sends anything, so testing never adds to the numbers.
-def _stable_release(host: Host) -> bool:
-    return host.metadata["hash"] is not None and host.metadata["rev"] is None
+# A packaged build has its commit hash stamped into `METADATA`, so a working copy sends nothing.
+def _packaged(host: Host) -> bool:
+    return host.metadata["hash"] is not None
+
+
+# Only CI marks a stable release as a formal release. Every other packaged build, such as a prerelease
+# or a zip built locally, sends to staging, so testing never adds to the production numbers.
+def _endpoint(host: Host) -> str:
+    return PRODUCTION_ENDPOINT if host.metadata["formal_release"] else STAGING_ENDPOINT
 
 
 def _counting() -> bool:
@@ -161,7 +173,7 @@ def _send_pending() -> None:
             if outcome is Outcome.ACCEPTED:
                 state.set_reported_version(build.version)
 
-        _send(ENDPOINT, install_beacon(build, previous), installed)
+        _send(_endpoint(host), install_beacon(build, previous), installed)
 
     counts = state.claim()
 
@@ -172,7 +184,7 @@ def _send_pending() -> None:
         if outcome is Outcome.FAILED:
             state.restore(counts)
 
-    _send(ENDPOINT, usage_beacon(build, counts), sent)
+    _send(_endpoint(host), usage_beacon(build, counts), sent)
 
 
 # Blender passes an operator method its arguments by the number of parameters the

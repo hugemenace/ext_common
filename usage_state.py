@@ -25,6 +25,7 @@ from .host import log
 
 
 STATE_NAME = "usage_stats.json"
+STAGING_STATE_NAME = "usage_stats_staging.json"
 VERSION_KEY = "reported_version"
 SAVED_AT_KEY = "saved_at"
 COUNTS_KEY = "counts"

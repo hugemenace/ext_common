@@ -34,6 +34,7 @@ class Metadata(TypedDict):
     version: tuple[int, int, int]
     hash: str | None
     rev: int | None
+    formal_release: bool
 
 
 class Link(NamedTuple):

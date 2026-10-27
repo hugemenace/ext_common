@@ -1494,12 +1494,12 @@ from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import usage_stats, usage_state
 from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.preferences import probe_preferences
 
 usage_stats._in_background = lambda: False
-usage_stats._stable_release = lambda host: True
+usage_stats._packaged = lambda host: True
 usage_stats._send = lambda url, beacon, done: done(usage_state.send(url, beacon))
 
 
 def begin(url="https://example.com/extensions/v1/beacon"):
-    usage_stats.ENDPOINT = url
+    usage_stats.STAGING_ENDPOINT = url
     usage_stats.stop()
     usage_stats.start(HOST)
 
@@ -1579,6 +1579,37 @@ print("WORKING COPY", usage_stats._state, getattr(WM_OT_common_probe_count.execu
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "BACKGROUND None False" in completed.stdout
     assert "WORKING COPY None False" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_only_a_formal_release_sends_to_production(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from bl_ext.{REPOSITORY}.{EXTENSION_ID} import HOST
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import usage_stats
+
+usage_stats._in_background = lambda: False
+
+
+def started(**metadata):
+    HOST.metadata.update(metadata)
+    usage_stats.stop()
+    usage_stats.start(HOST)
+    print(list(metadata), usage_stats._state.path.name, usage_stats._endpoint(HOST))
+
+
+started(hash="abc123")
+started(rev=2)
+started(rev=None, formal_release=True)
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    staging = "usage_stats_staging.json https://telemetry-staging.hugemenace.co/extensions/v1/beacon"
+    production = "usage_stats.json https://telemetry.hugemenace.co/extensions/v1/beacon"
+    assert f"['hash'] {staging}" in completed.stdout
+    assert f"['rev'] {staging}" in completed.stdout
+    assert f"['rev', 'formal_release'] {production}" in completed.stdout
 
 
 @needs_blender

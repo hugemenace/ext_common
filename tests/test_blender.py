@@ -18,7 +18,7 @@ import subprocess
 from pathlib import Path
 
 from ..tooling.lib.smoke import smoke_test
-from .conftest import REJECTED_PATH, Service
+from .conftest import FAILING_PATH, REJECTED_PATH, Service
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1583,7 +1583,7 @@ print("WORKING COPY", usage_stats._state, getattr(WM_OT_common_probe_count.execu
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
-def test_beacons_are_sent_and_rejected_counts_are_kept(tmp_path: Path, variable: str, service: Service) -> None:
+def test_rejected_counts_are_dropped_and_failed_counts_kept(tmp_path: Path, variable: str, service: Service) -> None:
     script = USAGE + f"""
 begin("{service.url}/extensions/v1/beacon")
 bpy.ops.wm.common_probe_count()
@@ -1594,21 +1594,27 @@ begin("{service.url}{REJECTED_PATH}")
 bpy.ops.wm.common_probe_count()
 usage_stats._send_pending()
 print("REJECTED", counts(), usage_stats._state.reported_version())
+
+begin("{service.url}{FAILING_PATH}")
+bpy.ops.wm.common_probe_count()
+usage_stats._send_pending()
+print("FAILED", counts(), usage_stats._state.reported_version())
 print("BLENDER", ".".join(str(part) for part in bpy.app.version))
 """
     completed = run_probe(os.environ[variable], tmp_path, script, online=True)
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "ACCEPTED {} 1.0.0" in completed.stdout
-    assert "REJECTED {'wm.common_probe_count': 1} 1.0.0" in completed.stdout
+    assert "REJECTED {} 1.0.0" in completed.stdout
+    assert "FAILED {'wm.common_probe_count': 1} 1.0.0" in completed.stdout
 
     blender = completed.stdout.split("BLENDER ", 1)[1].split()[0]
     common = {"addon": EXTENSION_ID, "version": "1.0.0", "blender": blender}
-    install, usage, rejected = service.received
+    install, usage, rejected, failed = service.received
     assert install == {"event": "install", **common, "os": install["os"], "previous_version": None}
     assert install["os"] in ("Linux", "Windows", "Darwin")
     assert usage == {"event": "usage", **common, "os": install["os"], "counts": {"wm.common_probe_count": 1}}
-    assert rejected["counts"] == {"wm.common_probe_count": 1}
+    assert rejected["counts"] == failed["counts"] == {"wm.common_probe_count": 1}
 
 
 @needs_blender

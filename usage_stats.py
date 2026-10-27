@@ -19,7 +19,7 @@ from collections.abc import Callable
 from bpy.types import Context, Operator, AddonPreferences
 
 from .host import Host, package
-from .usage_state import STATE_NAME, Build, UsageState, send_in_background, usage_beacon, install_beacon
+from .usage_state import STATE_NAME, Build, Outcome, UsageState, send_in_background, usage_beacon, install_beacon
 
 
 ENDPOINT = "https://telemetry.hugemenace.co/extensions/v1/beacon"
@@ -42,7 +42,7 @@ _host: Host | None = None
 _state: UsageState | None = None
 
 # A send finishes on another thread, so the tests replace this with a send that finishes before it returns.
-_send: Callable[[str, dict[str, Any], Callable[[bool], None]], None] = send_in_background
+_send: Callable[[str, dict[str, Any], Callable[[Outcome], None]], None] = send_in_background
 
 
 def _on_toggle(preferences: AddonPreferences, context: Context) -> None:
@@ -144,8 +144,9 @@ def _send_hourly() -> float | None:
     return SEND_INTERVAL
 
 
-# The install beacon is sent until the service accepts it, so a failed send is tried again later. Counts are taken out
-# of the file while they are sent, so another Blender session cannot send them too, and are put back if the send fails.
+# The install beacon is sent until the service accepts it, so a failed send is tried again later. Counts are taken
+# out of the file while they are sent, so another Blender session cannot send them too. If the send fails, they
+# are put back, but if the service rejects them, they are dropped, because the service would reject them again.
 def _send_pending() -> None:
     state, host = _state, _host
 
@@ -156,8 +157,8 @@ def _send_pending() -> None:
     previous = state.reported_version()
 
     if previous != build.version:
-        def installed(accepted: bool) -> None:
-            if accepted:
+        def installed(outcome: Outcome) -> None:
+            if outcome is Outcome.ACCEPTED:
                 state.set_reported_version(build.version)
 
         _send(ENDPOINT, install_beacon(build, previous), installed)
@@ -167,8 +168,8 @@ def _send_pending() -> None:
     if not counts:
         return
 
-    def sent(accepted: bool) -> None:
-        if not accepted:
+    def sent(outcome: Outcome) -> None:
+        if outcome is Outcome.FAILED:
             state.restore(counts)
 
     _send(ENDPOINT, usage_beacon(build, counts), sent)

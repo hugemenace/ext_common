@@ -19,15 +19,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 REJECTED_PATH = "/reject"
+FAILING_PATH = "/fail"
+REDIRECTED_PATH = "/redirect"
+STATUSES = {REJECTED_PATH: 400, FAILING_PATH: 500, REDIRECTED_PATH: 302}
 
 
-# A stand-in for the usage stats service. It records every beacon, and answers
-# 400 to a beacon sent to `REJECTED_PATH`, as the service does to one it rejects.
+# A stand-in for the usage stats service. It records every beacon, and answers 400 to a beacon sent to `REJECTED_PATH`,
+# as the service does to one it rejects. `FAILING_PATH` answers 500, and `REDIRECTED_PATH` redirects to a sign-in page.
 class Service:
     def __init__(self) -> None:
         self.status = 204
         self.received: list[dict[str, Any]] = []
         self.content_types: list[str] = []
+        self.paths: list[str] = []
         self.url = ""
 
 
@@ -40,7 +44,17 @@ def service() -> Iterator[Service]:
             length = int(self.headers["Content-Length"])
             recorder.received.append(json.loads(self.rfile.read(length)))
             recorder.content_types.append(self.headers["Content-Type"])
-            self.send_response(400 if self.path == REJECTED_PATH else recorder.status)
+            recorder.paths.append(self.path)
+            self.send_response(STATUSES.get(self.path, recorder.status))
+
+            if self.path == REDIRECTED_PATH:
+                self.send_header("Location", "/sign-in")
+
+            self.end_headers()
+
+        def do_GET(self) -> None:
+            recorder.paths.append(self.path)
+            self.send_response(200)
             self.end_headers()
 
         def log_message(self, format: str, *args: Any) -> None:

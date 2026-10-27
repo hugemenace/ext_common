@@ -12,8 +12,10 @@
 import json
 import time
 import threading
+import urllib.error
 import urllib.request
 
+from enum import Enum
 from typing import Any
 from pathlib import Path
 from dataclasses import dataclass
@@ -36,6 +38,12 @@ MAX_NAMES_PER_BEACON = 200
 
 SEND_TIMEOUT = 10
 USER_AGENT = "hugemenace-ext-common"
+
+
+class Outcome(Enum):
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    FAILED = "failed"
 
 
 @dataclass(frozen=True)
@@ -144,23 +152,32 @@ def usage_beacon(build: Build, counts: dict[str, int]) -> dict[str, Any]:
     return {"event": "usage", **_fields(build), "counts": counts}
 
 
-# Sending can fail for many reasons, and none of them may reach the user, so every failure is reported as `False`.
-def send(url: str, beacon: dict[str, Any], timeout: float = SEND_TIMEOUT) -> bool:
+# Sending can fail for many reasons, and none of them may reach the user, so every failure is reported
+# as an `Outcome`. The service answers 4xx to a beacon it will never accept, so that beacon is
+# `REJECTED`, and any other failure is `FAILED`, to be sent again. A redirect is not followed, because
+# a sign-in page in front of the service would answer 200 to a beacon the service never received.
+def send(url: str, beacon: dict[str, Any], timeout: float = SEND_TIMEOUT) -> Outcome:
     body = json.dumps(beacon).encode("utf-8")
     headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
 
     try:
         request = urllib.request.Request(url, data=body, headers=headers, method="POST")
 
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _OPENER.open(request, timeout=timeout) as response:
             status: int = response.status
+    except urllib.error.HTTPError as error:
+        status = error.code
+        error.close()
     except (OSError, ValueError):
-        return False
+        return Outcome.FAILED
 
-    return 200 <= status < 300
+    if 200 <= status < 300:
+        return Outcome.ACCEPTED
+
+    return Outcome.REJECTED if 400 <= status < 500 else Outcome.FAILED
 
 
-def send_in_background(url: str, beacon: dict[str, Any], done: Callable[[bool], None]) -> None:
+def send_in_background(url: str, beacon: dict[str, Any], done: Callable[[Outcome], None]) -> None:
     thread = threading.Thread(target=lambda: done(send(url, beacon)), daemon=True)
     thread.start()
 
@@ -180,3 +197,11 @@ def _counts(data: dict[str, Any]) -> dict[str, int]:
 
 def _is_count(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)

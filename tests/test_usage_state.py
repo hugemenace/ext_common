@@ -16,9 +16,10 @@ import threading
 from pathlib import Path
 
 from .. import usage_state
-from .conftest import Service
+from .conftest import FAILING_PATH, REJECTED_PATH, REDIRECTED_PATH, Service
 from ..usage_state import (
-    STALE_AFTER, MAX_NAMES_PER_BEACON, Build, UsageState, send, usage_beacon, install_beacon, send_in_background,
+    STALE_AFTER, MAX_NAMES_PER_BEACON, Build, Outcome, UsageState, send, usage_beacon, install_beacon,
+    send_in_background,
 )
 
 
@@ -143,28 +144,32 @@ def test_beacons_carry_exactly_the_documented_fields() -> None:
 
 
 def test_a_beacon_is_sent_as_json(service: Service) -> None:
-    assert send(service.url + PATH, install_beacon(BUILD, "1.0.0"))
+    assert send(service.url + PATH, install_beacon(BUILD, "1.0.0")) is Outcome.ACCEPTED
     assert service.received == [install_beacon(BUILD, "1.0.0")]
     assert service.content_types == ["application/json"]
 
 
-def test_a_rejected_or_unreachable_send_fails_quietly(service: Service) -> None:
-    service.status = 400
+def test_a_rejected_beacon_is_told_apart_from_a_failed_send(service: Service) -> None:
+    assert send(service.url + REJECTED_PATH, install_beacon(BUILD, None)) is Outcome.REJECTED
+    assert send(service.url + FAILING_PATH, install_beacon(BUILD, None)) is Outcome.FAILED
+    assert send("http://127.0.0.1:9/extensions/v1/beacon", install_beacon(BUILD, None), timeout=2) is Outcome.FAILED
+    assert send("not a url", install_beacon(BUILD, None)) is Outcome.FAILED
 
-    assert not send(service.url + PATH, install_beacon(BUILD, None))
-    assert not send("http://127.0.0.1:9/extensions/v1/beacon", install_beacon(BUILD, None), timeout=2)
-    assert not send("not a url", install_beacon(BUILD, None))
+
+def test_a_redirect_is_a_failed_send_and_is_not_followed(service: Service) -> None:
+    assert send(service.url + REDIRECTED_PATH, install_beacon(BUILD, None)) is Outcome.FAILED
+    assert service.paths == [REDIRECTED_PATH]
 
 
 def test_a_background_send_reports_whether_it_was_accepted(service: Service) -> None:
-    results: list[bool] = []
+    results: list[Outcome] = []
     done = threading.Event()
 
-    def finished(accepted: bool) -> None:
-        results.append(accepted)
+    def finished(outcome: Outcome) -> None:
+        results.append(outcome)
         done.set()
 
     send_in_background(service.url + PATH, usage_beacon(BUILD, {"object.relay_link": 1}), finished)
 
     assert done.wait(timeout=5)
-    assert results == [True]
+    assert results == [Outcome.ACCEPTED]

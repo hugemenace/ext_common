@@ -156,6 +156,23 @@ def test_a_rejected_beacon_is_told_apart_from_a_failed_send(service: Service) ->
     assert send("not a url", install_beacon(BUILD, None)) is Outcome.FAILED
 
 
+# Only the service rejects a beacon for good. Cloudflare, in front of the service,
+# can answer another 4xx, such as 403 or 429, to a beacon the service would accept.
+@pytest.mark.parametrize(("status", "outcome"), [
+    (400, Outcome.REJECTED),
+    (413, Outcome.REJECTED),
+    (415, Outcome.REJECTED),
+    (403, Outcome.FAILED),
+    (404, Outcome.FAILED),
+    (429, Outcome.FAILED),
+    (503, Outcome.FAILED),
+])
+def test_only_the_services_own_rejections_are_final(service: Service, status: int, outcome: Outcome) -> None:
+    service.status = status
+
+    assert send(service.url + PATH, install_beacon(BUILD, None)) is outcome
+
+
 def test_a_redirect_is_a_failed_send_and_is_not_followed(service: Service) -> None:
     assert send(service.url + REDIRECTED_PATH, install_beacon(BUILD, None)) is Outcome.FAILED
     assert service.paths == [REDIRECTED_PATH]

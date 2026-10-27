@@ -18,6 +18,7 @@ import urllib.request
 from enum import Enum
 from typing import Any
 from pathlib import Path
+from http import HTTPStatus
 from dataclasses import dataclass
 from collections.abc import Callable
 
@@ -36,6 +37,12 @@ STALE_AFTER = 60 * 60
 
 # The service writes one row for each name in a beacon, and accepts at most 200 names in one beacon.
 MAX_NAMES_PER_BEACON = 200
+
+# The service answers these to a beacon it will never accept. Cloudflare, in front of the
+# service, can answer another 4xx, such as 403 or 429, to a beacon the service would accept.
+REJECTED_STATUSES = frozenset({
+    HTTPStatus.BAD_REQUEST, HTTPStatus.REQUEST_ENTITY_TOO_LARGE, HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+})
 
 SEND_TIMEOUT = 10
 USER_AGENT = "hugemenace-ext-common"
@@ -153,10 +160,10 @@ def usage_beacon(build: Build, counts: dict[str, int]) -> dict[str, Any]:
     return {"event": "usage", **_fields(build), "counts": counts}
 
 
-# Sending can fail for many reasons, and none of them may reach the user, so every failure is reported
-# as an `Outcome`. The service answers 4xx to a beacon it will never accept, so that beacon is
-# `REJECTED`, and any other failure is `FAILED`, to be sent again. A redirect is not followed, because
-# a sign-in page in front of the service would answer 200 to a beacon the service never received.
+# Sending can fail for many reasons, and none of them may reach the user, so every failure
+# is reported as an `Outcome`. A beacon the service will never accept is `REJECTED`, and any
+# other failure is `FAILED`, to be sent again. A redirect is not followed, because a sign-in
+# page in front of the service would answer 200 to a beacon the service never received.
 def send(url: str, beacon: dict[str, Any], timeout: float = SEND_TIMEOUT) -> Outcome:
     body = json.dumps(beacon).encode("utf-8")
     headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
@@ -175,7 +182,7 @@ def send(url: str, beacon: dict[str, Any], timeout: float = SEND_TIMEOUT) -> Out
     if 200 <= status < 300:
         return Outcome.ACCEPTED
 
-    return Outcome.REJECTED if 400 <= status < 500 else Outcome.FAILED
+    return Outcome.REJECTED if status in REJECTED_STATUSES else Outcome.FAILED
 
 
 def send_in_background(url: str, beacon: dict[str, Any], done: Callable[[Outcome], None]) -> None:

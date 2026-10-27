@@ -32,8 +32,9 @@ SAVED_AT_KEY = "saved_at"
 COUNTS_KEY = "counts"
 TEMPORARY_SUFFIX = ".tmp"
 
-# If saved counts are older than this, the session that made them ended without sending them, so they are dropped.
-STALE_AFTER = 60 * 60
+# Counts are only sent hourly, so a session that ends leaves its last counts for
+# the next session to send. If those counts are older than this, they are dropped.
+STALE_AFTER = 24 * 60 * 60
 
 # The service writes one row for each name in a beacon, and accepts at most 200 names in one beacon.
 MAX_NAMES_PER_BEACON = 200

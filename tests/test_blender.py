@@ -1680,7 +1680,7 @@ def saved(version, age):
 
 
 print("RECENT", saved("1.0.0", 60))
-print("STALE", saved("1.0.0", 2 * 60 * 60))
+print("STALE", saved("1.0.0", usage_state.STALE_AFTER + 60))
 print("EARLIER VERSION", saved("0.9.0", 60))
 """
     completed = run_probe(os.environ[variable], tmp_path, script)

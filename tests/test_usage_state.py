@@ -96,6 +96,16 @@ def test_stale_counts_are_dropped_and_recent_ones_kept(tmp_path: Path) -> None:
     assert usage.counts() == {}
 
 
+def test_counts_from_a_session_earlier_in_the_day_are_kept(tmp_path: Path) -> None:
+    clock = Clock()
+    usage = state(tmp_path, clock)
+    usage.add("object.relay_link")
+    clock.now += 8 * 60 * 60
+    usage.drop_stale()
+
+    assert usage.counts() == {"object.relay_link": 1}
+
+
 def test_clearing_keeps_the_reported_version(tmp_path: Path) -> None:
     usage = state(tmp_path)
     usage.set_reported_version("1.1.0")

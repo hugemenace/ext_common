@@ -16,7 +16,7 @@ from typing import Any
 from pathlib import Path
 from bpy.props import BoolProperty
 from collections.abc import Callable
-from bpy.types import Context, Operator, AddonPreferences
+from bpy.types import Menu, Context, Operator, AddonPreferences
 
 from .host import Host, package
 from .usage_state import (
@@ -88,10 +88,17 @@ def stop() -> None:
     _state = None
 
 
-# An add-on's own operator that opens one of its menus calls this, and opts out of being counted itself.
+# An add-on's own operator that opens one of its menus calls this, and opts out of being counted
+# itself. The operator takes any menu's name, so a menu the add-on does not register is not counted.
 def count_menu(name: str) -> None:
-    if _state is not None and _counting():
+    if _state is not None and _counting() and _is_own_menu(name):
         _state.add(name)
+
+
+def _is_own_menu(name: str) -> bool:
+    cls = getattr(bpy.types, name, None)
+
+    return isinstance(cls, type) and issubclass(cls, Menu) and cls.__module__.startswith(f"{package()}.")
 
 
 def _in_background() -> bool:

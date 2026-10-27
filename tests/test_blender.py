@@ -1515,13 +1515,15 @@ def counts():
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
-def test_finished_operators_and_opened_menus_are_counted_once(tmp_path: Path, variable: str) -> None:
+def test_finished_operators_and_the_add_ons_own_menus_are_counted_once(tmp_path: Path, variable: str) -> None:
     script = USAGE + """
 begin()
 bpy.ops.wm.common_probe_count()
 bpy.ops.wm.common_probe_count()
 bpy.ops.wm.common_probe_cancel()
 bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_main")
+bpy.ops.wm.common_probe_call_menu(name="VIEW3D_MT_add")
+bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_missing")
 
 # An `invoke` that calls `execute` finishes twice on the same instance.
 operator = types.SimpleNamespace()

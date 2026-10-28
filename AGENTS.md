@@ -67,7 +67,7 @@ ext_common/
 ├── profiling.py          phase timings and peak memory for long operations
 ├── viewports.py          the 3D view's region, overlays and shading, and a stash that outlives the session
 ├── __init__.py           banner only; each module is imported on its own
-├── ext.toml              name, tagline, year and banner (there is no manifest), blender_tests
+├── ext.toml              name, tagline and year (there is no manifest), blender_tests
 └── tests/
     ├── test_*.py         pytest, one file per module that doesn't import bpy
     ├── test_blender.py   runs the probe add-on in Blender for everything else

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.3 — 2026-10-30
+
+### Performance
+
+- Read loop triangles' vertices and polygons from flat arrays
+
 ## 1.11.2 — 2026-10-28
 
 Maintenance release.

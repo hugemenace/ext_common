@@ -1294,6 +1294,26 @@ cube = bpy.data.objects["Cube"]
 
 corners, vertices, polygons = mesh_arrays.loop_triangles(cube.data)
 print("TRIANGLES", len(corners), len(vertices), len(polygons), int(polygons.max()))
+
+# The vertices and polygons come from flat arrays, and must be what `loop_triangles` itself reads.
+def read_one_by_one(mesh):
+    count = len(mesh.loop_triangles)
+    vertices = np.empty(count * 3, dtype=np.int32)
+    polygons = np.empty(count, dtype=np.int32)
+    mesh.loop_triangles.foreach_get("vertices", vertices)
+    mesh.loop_triangles.foreach_get("polygon_index", polygons)
+    return vertices, polygons
+
+bpy.ops.mesh.primitive_monkey_add()
+bpy.ops.mesh.primitive_circle_add(fill_type="NGON")
+for name in ("Suzanne", "Circle"):
+    mesh = bpy.data.objects[name].data
+    _, fast_vertices, fast_polygons = mesh_arrays.loop_triangles(mesh)
+    slow_vertices, slow_polygons = read_one_by_one(mesh)
+    same = np.array_equal(fast_vertices, slow_vertices) and np.array_equal(fast_polygons, slow_polygons)
+    print("AGREES", name, len(fast_polygons) > 0, same)
+empty = mesh_arrays.loop_triangles(bpy.data.meshes.new("Empty"))
+print("EMPTY", [len(array) for array in empty], [str(array.dtype) for array in empty])
 print("REVERSED", mesh_arrays.reversed_winding(np.array([0, 1, 2, 3, 4, 5], dtype=np.int32)).tolist())
 uv_layer = meshes.resolve_uv_layer(cube.data, "")
 print("UV", uv_layer.name, meshes.resolve_uv_layer(cube.data, "Missing"), len(mesh_arrays.corner_uvs(uv_layer)))
@@ -1351,6 +1371,9 @@ print("TRIANGULATED", meshes.untriangulated_names([cube], depsgraph))
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "TRIANGLES 36 36 12 5" in completed.stdout
+    assert "AGREES Suzanne True True" in completed.stdout
+    assert "AGREES Circle True True" in completed.stdout
+    assert "EMPTY [0, 0, 0] ['int32', 'int32', 'int32']" in completed.stdout
     assert "REVERSED [0, 2, 1, 3, 5, 4]" in completed.stdout
     assert "UV UVMap None 48" in completed.stdout
     assert "FLAGS 24 bool False 24 bool" in completed.stdout

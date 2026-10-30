@@ -45,21 +45,33 @@ _ATTRIBUTE_FIELDS: dict[str, tuple[str, int]] = {
 _ATTRIBUTE_DOMAINS = ("POINT", "CORNER")
 _RGBA = 4
 
+# Each corner's vertex. A mesh with no corners has no such attribute.
+_CORNER_VERT_ATTRIBUTE = ".corner_vert"
+
 
 # Blender triangulates the mesh, so the triangles match the ones Blender draws. The
 # arrays are each triangle's three corners, its three vertices, and its polygon.
+#
+# `foreach_get` on `loop_triangles` reads one triangle at a time through RNA, which takes seconds on a dense mesh,
+# so only the corners are read from it, since nothing else holds them. The polygons come from a flat array, and the
+# vertices from indexing the corner-to-vertex attribute with the corners, both a single copy and the same values.
 def loop_triangles(mesh: Mesh) -> tuple[NDArray[np.int32], NDArray[np.int32], NDArray[np.int32]]:
     mesh.calc_loop_triangles()
 
     count = len(mesh.loop_triangles)
     corners = np.empty(count * 3, dtype=np.int32)
-    vertices = np.empty(count * 3, dtype=np.int32)
     polygons = np.empty(count, dtype=np.int32)
-    mesh.loop_triangles.foreach_get("loops", corners)
-    mesh.loop_triangles.foreach_get("vertices", vertices)
-    mesh.loop_triangles.foreach_get("polygon_index", polygons)
+    corner_verts = np.empty(len(mesh.loops), dtype=np.int32)
+    corner_vert = mesh.attributes.get(_CORNER_VERT_ATTRIBUTE)
 
-    return corners, vertices, polygons
+    if count == 0 or corner_vert is None:
+        return corners, np.empty(0, dtype=np.int32), polygons
+
+    mesh.loop_triangles.foreach_get("loops", corners)
+    mesh.loop_triangle_polygons.foreach_get("value", polygons)
+    corner_vert.data.foreach_get("value", corner_verts)
+
+    return corners, corner_verts[corners], polygons
 
 
 # If an object is mirrored, its triangles wind the other way in world

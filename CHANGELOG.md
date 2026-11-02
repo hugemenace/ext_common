@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0 — 2026-11-02
+
+### Features
+
+- Add helpers that write triangle meshes and copy attributes through index maps
+
 ## 1.11.3 — 2026-10-30
 
 ### Performance

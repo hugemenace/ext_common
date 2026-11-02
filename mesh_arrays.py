@@ -19,9 +19,10 @@
 
 import numpy as np
 
-from typing import Any
+from typing import Any, cast
 from mathutils import Matrix
 from numpy.typing import NDArray
+from collections.abc import Collection
 from bpy.types import Mesh, MeshUVLoopLayer
 
 
@@ -44,6 +45,25 @@ _ATTRIBUTE_FIELDS: dict[str, tuple[str, int]] = {
 
 _ATTRIBUTE_DOMAINS = ("POINT", "CORNER")
 _RGBA = 4
+
+# Each type maps to its RNA field, its number of components and the numpy type `foreach_get` fills.
+# A string cannot be read into an array, so string attributes are not listed and are not copied.
+_COPIED_FIELDS: dict[str, tuple[str, int, type[np.generic]]] = {
+    "FLOAT": ("value", 1, np.float32),
+    "INT": ("value", 1, np.int32),
+    "INT8": ("value", 1, np.int32),
+    "BOOLEAN": ("value", 1, np.bool_),
+    "FLOAT2": ("vector", 2, np.float32),
+    "INT16_2D": ("value", 2, np.int32),
+    "INT32_2D": ("value", 2, np.int32),
+    "FLOAT_VECTOR": ("vector", 3, np.float32),
+    "FLOAT_COLOR": ("color", 4, np.float32),
+    "BYTE_COLOR": ("color", 4, np.float32),
+    "QUATERNION": ("value", 4, np.float32),
+    "FLOAT4X4": ("value", 16, np.float32),
+}
+
+_SHARP_EDGE_ATTRIBUTE = "sharp_edge"
 
 # Each corner's vertex. A mesh with no corners has no such attribute.
 _CORNER_VERT_ATTRIBUTE = ".corner_vert"
@@ -173,6 +193,68 @@ def read_attribute_rgba(mesh: Mesh, name: str) -> tuple[NDArray[np.float32] | No
         values[:, 0:components] = raw.reshape(-1, components)
 
     return np.ascontiguousarray(values.ravel(), dtype=np.float32), attribute.domain == "CORNER"
+
+
+# The two vertices of each sharp edge, as a flat array of pairs. A mesh with no sharp edge has no attribute.
+def sharp_edge_vertices(mesh: Mesh) -> NDArray[np.int32]:
+    attribute = mesh.attributes.get(_SHARP_EDGE_ATTRIBUTE)
+
+    if attribute is None or attribute.domain != "EDGE" or attribute.data_type != "BOOLEAN":
+        return np.empty(0, dtype=np.int32)
+
+    sharp = np.empty(len(mesh.edges), dtype=bool)
+    vertices = np.empty(len(mesh.edges) * 2, dtype=np.int32)
+    attribute.data.foreach_get("value", sharp)
+    mesh.edges.foreach_get("vertices", vertices)
+
+    return np.ascontiguousarray(vertices.reshape(-1, 2)[sharp].ravel())
+
+
+# `from_pydata` needs a Python list of every element, and is about three times slower than `foreach_set`
+# on a dense mesh, so the arrays are written with `foreach_set` instead. The mesh must be empty.
+def write_triangles(mesh: Mesh, positions: NDArray[np.float32], triangles: NDArray[Any]) -> None:
+    mesh.vertices.add(len(positions) // 3)
+    mesh.vertices.foreach_set("co", np.ascontiguousarray(positions, dtype=np.float32))
+    mesh.loops.add(len(triangles))
+    mesh.loops.foreach_set("vertex_index", np.ascontiguousarray(triangles, dtype=np.int32))
+    mesh.polygons.add(len(triangles) // 3)
+    mesh.polygons.foreach_set("loop_start", np.arange(0, len(triangles), 3, dtype=np.int32))
+    mesh.update(calc_edges=True)
+
+
+# Each target element takes the values of the source element its sources array names. Edges are rebuilt from the
+# faces, so they have no source, and edge attributes are not copied. An attribute the target already has, such
+# as `position`, is left alone, and so are Blender's internal attributes, whose names start with a full stop.
+def copy_attributes(
+    source: Mesh,
+    target: Mesh,
+    point_sources: NDArray[Any],
+    corner_sources: NDArray[Any],
+    face_sources: NDArray[Any],
+    skipped: Collection[str] = (),
+) -> None:
+    sources = {"POINT": point_sources, "CORNER": corner_sources, "FACE": face_sources}
+
+    for attribute in source.attributes:
+        indices = sources.get(attribute.domain)
+        fields = _COPIED_FIELDS.get(attribute.data_type)
+
+        if (
+            indices is None
+            or fields is None
+            or attribute.name.startswith(".")
+            or attribute.name in skipped
+            or target.attributes.get(attribute.name) is not None
+        ):
+            continue
+
+        field, components, dtype = fields
+        data: Any = cast(Any, attribute).data
+        values = np.empty(len(data) * components, dtype=dtype)
+        data.foreach_get(field, values)
+
+        copied = target.attributes.new(attribute.name, attribute.data_type, attribute.domain)
+        cast(Any, copied).data.foreach_set(field, np.ascontiguousarray(values.reshape(-1, components)[indices].ravel()))
 
 
 def _uv_selection(mesh: Mesh, uv_layer: MeshUVLoopLayer) -> Any:

@@ -1392,6 +1392,78 @@ print("TRIANGULATED", meshes.untriangulated_names([cube], depsgraph))
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_mesh_arrays_write_triangles_and_copy_attributes_through_index_maps(tmp_path: Path, variable: str) -> None:
+    script = f"""
+import numpy as np
+
+from {COMMON} import mesh_arrays
+
+cube = bpy.data.objects["Cube"].data
+print("NO SHARP", mesh_arrays.sharp_edge_vertices(cube).tolist())
+sharp = cube.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+flags = np.zeros(len(cube.edges), dtype=bool)
+flags[[2, 5]] = True
+sharp.data.foreach_set("value", flags)
+edge_vertices = [list(cube.edges[2].vertices), list(cube.edges[5].vertices)]
+print("SHARP", mesh_arrays.sharp_edge_vertices(cube).reshape(-1, 2).tolist() == edge_vertices)
+
+# Two triangles from the cube's first two vertices and two more, each naming its source elements.
+mesh = bpy.data.meshes.new("Built")
+mesh_arrays.write_triangles(
+    mesh,
+    np.array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], dtype=np.float32),
+    np.array([0, 1, 2, 0, 2, 3], dtype=np.uint32),
+)
+print("BUILT", len(mesh.vertices), len(mesh.edges), len(mesh.polygons), len(mesh.loops), mesh.validate())
+
+weight = cube.attributes.new("weight", "FLOAT", "POINT")
+weight.data.foreach_set("value", np.arange(8, dtype=np.float32))
+tag = cube.attributes.new("tag", "INT", "FACE")
+tag.data.foreach_set("value", np.arange(6, dtype=np.int32) * 10)
+turn = cube.attributes.new("turn", "QUATERNION", "CORNER")
+turn.data.foreach_set("value", np.arange(24 * 4, dtype=np.float32))
+cube.attributes.new("crease", "FLOAT", "EDGE")
+cube.attributes.new("label", "STRING", "POINT")
+cube.attributes.new("left_out", "FLOAT", "POINT")
+
+points = np.array([7, 3, 0, 1], dtype=np.uint32)
+corners = np.array([5, 4, 3, 2, 1, 0], dtype=np.uint32)
+faces = np.array([5, 2], dtype=np.uint32)
+mesh_arrays.copy_attributes(cube, mesh, points, corners, faces, skipped={{"left_out"}})
+
+names = sorted(attribute.name for attribute in mesh.attributes if not attribute.name.startswith("."))
+print("NAMES", names)
+values = np.empty(4, dtype=np.float32)
+mesh.attributes["weight"].data.foreach_get("value", values)
+print("WEIGHT", values.tolist())
+tags = np.empty(2, dtype=np.int32)
+mesh.attributes["tag"].data.foreach_get("value", tags)
+print("TAG", tags.tolist())
+turns = np.empty(6 * 4, dtype=np.float32)
+mesh.attributes["turn"].data.foreach_get("value", turns)
+print("TURN", turns.reshape(-1, 4)[:, 0].tolist())
+uvs = np.empty(12, dtype=np.float32)
+source_uvs = np.empty(48, dtype=np.float32)
+cube.attributes["UVMap"].data.foreach_get("vector", source_uvs)
+mesh.attributes["UVMap"].data.foreach_get("vector", uvs)
+same_uvs = np.array_equal(uvs.reshape(-1, 2), source_uvs.reshape(-1, 2)[corners])
+print("UV", mesh.uv_layers.get("UVMap") is not None, same_uvs)
+"""
+    completed = run_probe(os.environ[variable], tmp_path, GEOMETRY + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "NO SHARP []" in completed.stdout
+    assert "SHARP True" in completed.stdout
+    assert "BUILT 4 5 2 6 False" in completed.stdout
+    assert "NAMES ['UVMap', 'position', 'sharp_face', 'tag', 'turn', 'weight']" in completed.stdout
+    assert "WEIGHT [7.0, 3.0, 0.0, 1.0]" in completed.stdout
+    assert "TAG [50, 20]" in completed.stdout
+    assert "TURN [20.0, 16.0, 12.0, 8.0, 4.0, 0.0]" in completed.stdout
+    assert "UV True True" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_data_images_are_written_kept_in_the_file_and_cleared(tmp_path: Path, variable: str) -> None:
     script = f"""
 import numpy as np

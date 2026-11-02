@@ -149,10 +149,7 @@ def draw_usage_stats(layout: UILayout, preferences: AddonPreferences) -> None:
         return
 
     layout.separator()
-    row = layout.row()
-    row.prop(preferences, usage_stats.PREFERENCE)
-    button = row.operator("wm.url_open", text="What Is Sent", icon="URL")
-    button.url = usage_stats.PRIVACY_PAGE
+    layout.prop(preferences, usage_stats.PREFERENCE)
 
 
 def credits(manifest: dict[str, Any]) -> list[str]:

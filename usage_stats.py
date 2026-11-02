@@ -34,12 +34,12 @@ from .usage_state import (
 
 PRODUCTION_ENDPOINT = "https://telemetry.hugemenace.co/extensions/v1/beacon"
 STAGING_ENDPOINT = "https://telemetry-staging.hugemenace.co/extensions/v1/beacon"
-PRIVACY_PAGE = "https://telemetry.hugemenace.co/"
 
 PREFERENCE = "send_usage_stats"
 DESCRIPTION = (
-    "Send the extension's version, Blender's version, the operating system, and how many times each of the "
-    "extension's tools and menus is used. Nothing that identifies you is sent"
+    "Send anonymous usage data to help improve the extension. This includes the extension version, Blender version, "
+    "operating system, and how often this extension’s tools and menus are used. No personally identifying "
+    "information is sent"
 )
 OPT_OUT = "count_usage"
 COUNTED = "_usage_counted"

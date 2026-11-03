@@ -85,6 +85,17 @@ def about_tab(host: Host) -> Tab:
     return Tab("ABOUT", "About", "INFO", "Version, links and licensing", draw)
 
 
+def menu_title(host: Host, prefix: str | None = None) -> str:
+    if prefix is None:
+        return host.name
+
+    return f"{prefix} · {host.name}"
+
+
+def sidebar_tab(host: Host) -> str:
+    return host.name
+
+
 # This is the update callback for a setting that only takes effect when the add-on registers.
 def require_reload(preferences: AddonPreferences, context: Context) -> None:
     bootstrap.request_reload()

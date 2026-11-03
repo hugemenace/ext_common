@@ -57,10 +57,6 @@ def version_string(metadata: Metadata) -> str:
     return f"{version}-rev{metadata['rev']}"
 
 
-def versioned_title(host: Host, prefix: str) -> str:
-    return f"{prefix} · {host.name} v{version_string(host.metadata)}"
-
-
 def restart_pending() -> bool:
     return _restart_pending
 

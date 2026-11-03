@@ -33,7 +33,7 @@ ext_common/
 ├── polling.py            the ctx_* checks, poll_with_message, the named bundles of checks, the context's objects,
 │                         and the mode and select modes
 ├── keymaps.py            the binding table, its registration, the preference rows, and bindings a preference switches
-├── ui.py                 the preference tabs, the About tab and its usage stats setting, and the notices
+├── ui.py                 the preference tabs, the About tab and its usage stats setting, the notices, menu titles and the sidebar tab
 ├── usage_stats.py        the usage stats: the preferences mixin, counting operators and menus, the sends
 ├── usage_state.py        the usage stats file shared by Blender sessions, the beacons, and sending them
 ├── planes.py             Plane from a matrix, the view, an element or three points; projection and rays
@@ -136,3 +136,4 @@ ext_common/
   - **The add-on's `draw`:** the preferences class's `draw` calls `ui.draw_preferences(self, HOST, TABS)`, which draws the notices, then the row of tabs, then the selected tab.
   - **Standard tabs:** `ui.keymap_tab` and `ui.about_tab` build them.
   - **The About tab:** reads the tagline, license and copyright from the add-on's `blender_manifest.toml`.
+  - **The version:** only the preferences show the add-on's version. Menus take their titles from `ui.menu_title`, which leaves it out. Panels go in the add-on's own sidebar tab, named by `ui.sidebar_tab`, so their titles leave out the add-on's name too.

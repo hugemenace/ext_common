@@ -322,7 +322,6 @@ def test_a_new_version_waits_for_a_restart_after_another_loaded(tmp_path: Path, 
 import os
 
 from pathlib import Path
-from bl_ext.{REPOSITORY}.{EXTENSION_ID} import HOST
 from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import bootstrap
 
 PATH = Path(bpy.utils.user_resource("CONFIG")) / "{EXTENSION_ID}_version.json"
@@ -341,7 +340,7 @@ def reenable(label, recorded=None):
 
 
 prerelease = {{"version": (1, 2, 3), "hash": None, "rev": 4}}
-print("VERSIONS", bootstrap.version_string(prerelease), bootstrap.versioned_title(HOST, "Menu"))
+print("VERSIONS", bootstrap.version_string(prerelease))
 print("PROCESS", os.getpid())
 reenable("FIRST")
 reenable("UPDATED", {{"version": "0.9.0", "hash": None, "process": os.getpid()}})
@@ -355,7 +354,7 @@ reenable("RESTARTED", {{"version": "0.9.0", "hash": None, "process": 0}})
     full = "['native', 'preferences', 'lib', 'operators', 'postload'] True"
     current = f'{{"version": "1.0.0", "hash": null, "process": {process}}}'
     earlier = f'{{"version": "0.9.0", "hash": null, "process": {process}}}'
-    assert "VERSIONS 1.2.3-rev4 Menu · Common Probe v1.0.0" in completed.stdout
+    assert "VERSIONS 1.2.3-rev4" in completed.stdout
     assert f"FIRST False {full} {current}" in completed.stdout
     assert f"UPDATED True ['preferences', 'postload'] False {earlier}" in completed.stdout
     assert "Restart Blender to finish loading 1.0.0" in completed.stdout
@@ -475,8 +474,9 @@ report("MENU")
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
-def test_the_preferences_offer_tabs_a_reload_hint_and_the_manifests_credits(tmp_path: Path, variable: str) -> None:
+def test_the_ui_offers_tabs_a_reload_hint_the_manifests_credits_and_titles(tmp_path: Path, variable: str) -> None:
     script = f"""
+from bl_ext.{REPOSITORY}.{EXTENSION_ID} import HOST
 from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import ui, bootstrap
 
 tab = preferences().bl_rna.properties["tab"]
@@ -490,6 +490,7 @@ print("REENABLED", bootstrap.reload_pending())
 manifest = ui._manifest()
 print("ABOUT", manifest["tagline"], ui.credits(manifest))
 print("OTHER", ui.credits({{"license": ["SPDX:MIT"]}}))
+print("TITLES", ui.menu_title(HOST), "/", ui.menu_title(HOST, "Menu"), "/", ui.sidebar_tab(HOST))
 """
     completed = run_probe(os.environ[variable], tmp_path, RESTART + script)
 
@@ -501,6 +502,7 @@ print("OTHER", ui.credits({{"license": ["SPDX:MIT"]}}))
     assert "REENABLED False" in completed.stdout
     assert f"ABOUT Exercises the shared runtime code inside Blender {credits}" in completed.stdout
     assert "OTHER ['Released under the MIT']" in completed.stdout
+    assert "TITLES Common Probe / Menu · Common Probe / Common Probe" in completed.stdout
 
 
 @needs_blender

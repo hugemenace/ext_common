@@ -17,7 +17,7 @@ The add-ons behave the same way, and a fix here reaches all of them. It's for de
 - **Restart after an update:** an add-on with a native module is held back after an update until Blender restarts, since a loaded native module can't be replaced. The user gets a prompt to restart.
 - **Native modules:** `native` loads the `_native-<platform>` binary built for the running platform.
 - **Preferences that survive a reinstall:** `preference_store` saves every preference to `<id>_preferences.json` in Blender's config folder and restores it after a reinstall or update, including values saved under earlier names.
-- **Preference tabs:** `ui` draws the tabs, the About tab, and notices for a pending restart, a pending reload and a prerelease build.
+- **Preference tabs and menu titles:** `ui` draws the tabs, the About tab, and notices for a pending restart, a pending reload and a prerelease build. `ui.menu_title` gives a menu the add-on's name, after a prefix if there is one, such as `Bevel · Example`, and `ui.sidebar_tab` names the add-on's tab in the sidebar.
 - **Keymaps:** `keymaps` registers a table of key bindings and removes exactly those items again. It also draws them in the preferences as an enable toggle and key per binding.
 - **Poll checks:** `polling` has checks for each Blender mode and selection state, with `poll_with_message` to tell the user why an operator is unavailable.
 - **Error reporting:** `errors` prints the traceback and shows a popup with a link to the add-on's support page.

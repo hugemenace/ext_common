@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0 — 2026-11-03
+
+### Features
+
+- Add menu_title and sidebar_tab, and drop versioned_title
+
 ## 1.12.1 — 2026-11-03
 
 Maintenance release.

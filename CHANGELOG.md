@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0 — 2026-11-04
+
+### Features
+
+- Give every add-on the same About links and Patreon box, taking only the documentation URL from Host
+
 ## 1.13.0 — 2026-11-03
 
 ### Features

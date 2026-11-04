@@ -19,7 +19,7 @@
 
 from . import modules
 from .common import bootstrap
-from .common.host import Host, Link, Metadata
+from .common.host import Host, Metadata
 
 
 METADATA: Metadata = {
@@ -33,10 +33,7 @@ HOST = Host(
     name="Common Probe",
     metadata=METADATA,
     support_url="https://example.com/support",
-    links=(
-        Link("Documentation", "HELP", "https://example.com/docs"),
-        Link("Get in Touch", "URL", "https://example.com"),
-    ),
+    docs_url="https://example.com/docs",
 )
 
 

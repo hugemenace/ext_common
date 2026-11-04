@@ -53,7 +53,7 @@ Each one mounts it as a submodule rather than installing it as a wheel. Blender 
    ```python
    from . import modules
    from .common import bootstrap
-   from .common.host import Host, Link, Metadata
+   from .common.host import Host, Metadata
 
 
    METADATA: Metadata = {
@@ -66,7 +66,7 @@ Each one mounts it as a submodule rather than installing it as a wheel. Blender 
        name="Example",
        metadata=METADATA,
        support_url="https://example.com/support",
-       links=(Link("Documentation", "HELP", "https://example.com/docs"),),
+       docs_url="https://example.com/docs",
    )
 
 
@@ -172,7 +172,7 @@ def unregister() -> None:
 
 - **The store** registers the class, restores the saved values, and saves each change. Properties marked `SKIP_SAVE`, such as the selected tab, aren't saved. When a preference is renamed, map its new name to `PreviousName("<earlier name>")` in the store's `previous_names`, and its saved value carries over.
 - **`ui.require_reload`** marks a setting that only takes effect when the add-on registers again. Changing it shows a notice offering Reload Scripts.
-- **The About tab** shows the name and version, the `Host` links, and the tagline, license and copyright from `blender_manifest.toml`.
+- **The About tab** shows the name and version, links to the `Host` documentation, Discord and YouTube, a box asking for support on Patreon, and the tagline, license and copyright from `blender_manifest.toml`.
 - **`get_preferences(ExamplePreferences)`** returns the preferences anywhere else in the add-on, typed as that class.
 
 ### Keymaps

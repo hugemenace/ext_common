@@ -21,7 +21,7 @@ import sys
 
 from pathlib import Path
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NamedTuple, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 
 # Blender's icons only exist as a literal type in the stubs, so at runtime an icon is a plain string.
@@ -45,18 +45,12 @@ class Metadata(TypedDict):
     formal_release: bool
 
 
-class Link(NamedTuple):
-    label: str
-    icon: Icon
-    url: str
-
-
 @dataclass(frozen=True)
 class Host:
     name: str
     metadata: Metadata
     support_url: str
-    links: tuple[Link, ...] = ()
+    docs_url: str
 
 
 def package_of(module_name: str) -> str:

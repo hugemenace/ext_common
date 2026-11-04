@@ -474,7 +474,7 @@ report("MENU")
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
-def test_the_ui_offers_tabs_a_reload_hint_the_manifests_credits_and_titles(tmp_path: Path, variable: str) -> None:
+def test_the_ui_offers_tabs_a_reload_hint_the_manifests_credits_links_and_titles(tmp_path: Path, variable: str) -> None:
     script = f"""
 from bl_ext.{REPOSITORY}.{EXTENSION_ID} import HOST
 from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import ui, bootstrap
@@ -491,6 +491,8 @@ manifest = ui._manifest()
 print("ABOUT", manifest["tagline"], ui.credits(manifest))
 print("OTHER", ui.credits({{"license": ["SPDX:MIT"]}}))
 print("TITLES", ui.menu_title(HOST), "/", ui.menu_title(HOST, "Menu"), "/", ui.sidebar_tab(HOST))
+print("LINKS", [(link.label, link.icon, link.url) for link in ui.links(HOST)])
+print("PATREON", ui.patreon_message(HOST))
 """
     completed = run_probe(os.environ[variable], tmp_path, RESTART + script)
 
@@ -503,6 +505,17 @@ print("TITLES", ui.menu_title(HOST), "/", ui.menu_title(HOST, "Menu"), "/", ui.s
     assert f"ABOUT Exercises the shared runtime code inside Blender {credits}" in completed.stdout
     assert "OTHER ['Released under the MIT']" in completed.stdout
     assert "TITLES Common Probe / Menu · Common Probe / Common Probe" in completed.stdout
+    links = [
+        ("Documentation", "HELP", "https://example.com/docs"),
+        ("Discord", "COMMUNITY", "https://www.hugemenace.co/discord"),
+        ("YouTube", "URL", "https://www.hugemenace.co/youtube"),
+    ]
+    assert f"LINKS {links}" in completed.stdout
+    message = [
+        "Love Common Probe and the other tools and content we share?",
+        "Consider joining us on Patreon — it helps support the work behind it all.",
+    ]
+    assert f"PATREON {message}" in completed.stdout
 
 
 @needs_blender

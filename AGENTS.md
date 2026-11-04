@@ -21,7 +21,7 @@ The shared conventions in `tooling/agents/conventions.md` apply here too. Read t
 
 ```
 ext_common/
-├── host.py               Host, Link, Metadata and Icon; the add-on's package, ID and root; log()
+├── host.py               Host, Metadata and Icon; the add-on's package, ID and root; log()
 ├── registration.py       finds groups and their modules, registers them in ORDER, reloads, unwinds on failure
 ├── bootstrap.py          the add-on's entry point, the version string, the restart and reload flags
 ├── native.py             loads _native-<platform> into the add-on's native group
@@ -81,7 +81,7 @@ ext_common/
   - imports are relative only, and nothing assumes the package's own name;
   - module-level state belongs to one add-on, which is why `bootstrap` and `keymaps` can keep it;
   - no Blender class is registered with a fixed idname.
-- **The `Host` record** carries everything an add-on is named or linked by: its display name, `METADATA`, support URL and About links. Functions that need it take it as an argument. Constants that are shared across every add-on, such as the usage stats service's address, are kept in `common` itself, so each has one source and cannot drift between add-ons. The package, extension ID and root are derived from this module's own path in `host.py`, so they're never passed in.
+- **The `Host` record** carries everything an add-on is named or linked by: its display name, `METADATA`, support URL and documentation URL. Functions that need it take it as an argument. Constants that are shared across every add-on, such as the usage stats service's address and the Discord, YouTube and Patreon links, are kept in `common` itself, so each has one source and cannot drift between add-ons. The package, extension ID and root are derived from this module's own path in `host.py`, so they're never passed in.
 - **Generic code belongs here.** It's the standard library of the add-ons: anything that isn't tied to one add-on's own features, such as poll checks, maths and geometry helpers. That holds even while only one add-on uses it, since others, and add-ons still to come, will. Only code that plainly belongs to one add-on stays in it, such as Relay's utilities.
 - **Public names are permanent within a major version.** Every add-on calls them, so renaming or removing one, or changing its parameters, is a breaking change: a `!` commit and a new major version.
 - **Blender assumptions are measured.** Before relying on how Blender behaves, check it headlessly on 4.5.0 and on the latest release, not 4.5 alone. Behaviour has differed between them, as the keymap notes below show.
@@ -135,5 +135,5 @@ ext_common/
 - **The preferences UI.**
   - **The add-on's `draw`:** the preferences class's `draw` calls `ui.draw_preferences(self, HOST, TABS)`, which draws the notices, then the row of tabs, then the selected tab.
   - **Standard tabs:** `ui.keymap_tab` and `ui.about_tab` build them.
-  - **The About tab:** reads the tagline, license and copyright from the add-on's `blender_manifest.toml`.
+  - **The About tab:** reads the tagline, license and copyright from the add-on's `blender_manifest.toml`. Every add-on shows the same links, with only the documentation URL taken from `Host`, and the same Patreon box with the add-on's name in its message. The message is two fixed lines, because Blender's labels do not wrap and an estimate of how many characters fit depends on the user's font.
   - **The version:** only the preferences show the add-on's version. Menus take their titles from `ui.menu_title`, which leaves it out. Panels go in the add-on's own sidebar tab, named by `ui.sidebar_tab`, so their titles leave out the add-on's name too.

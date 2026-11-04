@@ -38,8 +38,22 @@ RELOAD_MESSAGE = "Some settings take effect once scripts are reloaded or Blender
 SPDX_PREFIX = "SPDX:"
 LICENSE_NAMES = {"GPL-3.0-or-later": "GNU General Public License v3.0 or later"}
 
+DISCORD_URL = "https://www.hugemenace.co/discord"
+YOUTUBE_URL = "https://www.hugemenace.co/youtube"
+PATREON_URL = "https://www.hugemenace.co/patreon"
+
+PATREON_MESSAGE = (
+    "Love {name} and the other tools and content we share?",
+    "Consider joining us on Patreon — it helps support the work behind it all.",
+)
+
 HEADER_SCALE = 1.25
 LINK_SCALE = 1.25
+PATREON_SCALE = 1.5
+PATREON_SPLIT = 2 / 3
+
+# A separator in a layout outside a menu is 0.3 of a row tall at a factor of 1.
+SEPARATOR_ROWS = 0.3
 BUTTON_SCALE = 1.2
 HINT_SPACING = 0.5
 
@@ -50,6 +64,12 @@ class Tab(NamedTuple):
     icon: Icon
     description: str
     draw: Callable[[UILayout, AddonPreferences], None]
+
+
+class Link(NamedTuple):
+    label: str
+    icon: Icon
+    url: str
 
 
 class Action(NamedTuple):
@@ -139,14 +159,28 @@ def draw_about(layout: UILayout, host: Host) -> None:
     heading.label(text=f"{host.name} v{bootstrap.version_string(host.metadata)}")
     heading.label(text=manifest.get("tagline", ""))
 
-    if host.links:
-        layout.separator()
-        links = layout.row(align=True)
-        links.scale_y = LINK_SCALE
+    layout.separator()
+    row = layout.row(align=True)
+    row.scale_y = LINK_SCALE
 
-        for link in host.links:
-            button = links.operator("wm.url_open", text=link.label, icon=link.icon)
-            button.url = link.url
+    for link in links(host):
+        button = row.operator("wm.url_open", text=link.label, icon=link.icon)
+        button.url = link.url
+
+    layout.separator()
+    support = layout.box().split(factor=PATREON_SPLIT)
+    message = support.column(align=True)
+
+    for line in patreon_message(host):
+        message.label(text=line)
+
+    # The button is centred beside the message by a separator that fills half the difference in their heights.
+    patreon = support.column(align=True)
+    patreon.separator(factor=(len(PATREON_MESSAGE) - PATREON_SCALE) / 2 / SEPARATOR_ROWS)
+    button_row = patreon.row()
+    button_row.scale_y = PATREON_SCALE
+    button = button_row.operator("wm.url_open", text="Become a Patron", icon="FUND")
+    button.url = PATREON_URL
 
     layout.separator()
     footer = layout.column()
@@ -161,6 +195,18 @@ def draw_usage_stats(layout: UILayout, preferences: AddonPreferences) -> None:
 
     layout.separator()
     layout.prop(preferences, usage_stats.PREFERENCE)
+
+
+def links(host: Host) -> tuple[Link, ...]:
+    return (
+        Link("Documentation", "HELP", host.docs_url),
+        Link("Discord", "COMMUNITY", DISCORD_URL),
+        Link("YouTube", "URL", YOUTUBE_URL),
+    )
+
+
+def patreon_message(host: Host) -> list[str]:
+    return [line.format(name=host.name) for line in PATREON_MESSAGE]
 
 
 def credits(manifest: dict[str, Any]) -> list[str]:

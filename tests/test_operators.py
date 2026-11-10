@@ -232,6 +232,59 @@ def test_an_update_without_an_estimate_shows_no_time_remaining() -> None:
     assert status.line() == "Packing · 00:10 elapsed"
 
 
+# A stand-in for a subclass that an add-on registers, with the job's state set by the test.
+class Watch(operators.JobWatch):
+    job_type = "OBJECT_BAKE"
+    running = True
+
+    def _job_running(self) -> bool:
+        return self.running
+
+
+def event(type: str, value: str = "PRESS") -> Any:
+    return SimpleNamespace(type=type, value=value)
+
+
+def test_a_job_watch_adds_its_handler_and_forgets_an_earlier_escape() -> None:
+    context = make_context()
+    watch = Watch()
+    Watch.escaped = True
+
+    assert watch.invoke(context, event("TIMER")) == {"RUNNING_MODAL"}
+    assert context.window_manager.calls == [("modal_handler_add", watch)]
+    assert Watch.escaped is False
+
+
+# Every event is passed on, so the job still receives Esc and stops.
+def test_a_job_watch_notes_esc_and_passes_every_event_on() -> None:
+    context = make_context()
+    watch = Watch()
+    watch.invoke(context, event("TIMER"))
+
+    results = [watch.modal(context, event(kind, value)) for kind, value in [("A", "PRESS"), ("ESC", "RELEASE")]]
+    released = Watch.escaped
+    pressed = watch.modal(context, event("ESC"))
+
+    assert results == [{"PASS_THROUGH"}, {"PASS_THROUGH"}]
+    assert released is False
+    assert pressed == {"PASS_THROUGH"}
+    assert Watch.escaped is True
+
+
+def test_a_job_watch_finishes_once_the_job_has_stopped() -> None:
+    context = make_context()
+    watch = Watch()
+    watch.invoke(context, event("TIMER"))
+    watch.running = False
+
+    assert watch.modal(context, event("ESC")) == {"FINISHED", "PASS_THROUGH"}
+    assert Watch.escaped is False
+
+
+def test_a_job_watch_is_left_out_of_the_usage_stats() -> None:
+    assert operators.JobWatch.count_usage is False
+
+
 def test_run_operator_calls_the_operator_by_idname_and_returns_its_result(monkeypatch: Any) -> None:
     calls: list[tuple[Any, ...]] = []
 

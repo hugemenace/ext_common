@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any, Callable, cast
 
 if TYPE_CHECKING:
     from bpy.stub_internal.rna_enums import OperatorReturnItems
-    from bpy.types import Context, Header, Operator, Timer, UILayout, WindowManager, WorkSpace
+    from bpy.types import Context, Event, Header, Operator, Timer, UILayout, WindowManager, WorkSpace
 
 
 # Blender's operator return values only exist as a literal type in the stubs, so at runtime this is a plain set.
@@ -189,6 +189,41 @@ class ModalProgress:
         self._progress_draw = draw
 
         return progress_status
+
+
+# A job that Blender runs in the background, such as `object.bake` run with `INVOKE_DEFAULT`, takes Esc
+# to stop the job, so the modal operator that started the job never receives it. Blender puts a new
+# modal handler in front of the others, so an operator invoked after the job starts receives each event
+# first. This operator notes Esc and passes every event on, so the job still stops. An add-on registers
+# a subclass with its own `bl_idname` and `job_type`, and reads `escaped` once the job has finished.
+class JobWatch:
+    job_type = ""
+    escaped = False
+
+    # The watch is not something the user runs, so it is left out of the usage stats.
+    count_usage = False
+
+    def invoke(self, context: Context, event: Event) -> OperatorResult:
+        type(self).escaped = False
+        _window_manager(context).modal_handler_add(cast("Operator", self))
+
+        return {"RUNNING_MODAL"}
+
+    def modal(self, context: Context, event: Event) -> OperatorResult:
+        if not self._job_running():
+            return {"FINISHED", "PASS_THROUGH"}
+
+        if event.type == "ESC" and event.value == "PRESS":
+            type(self).escaped = True
+
+        return {"PASS_THROUGH"}
+
+    # `bpy` is imported here, so the rest of this module can be imported without Blender. The stubs type the
+    # result as `None` and the job type as one literal, so the result is converted and the argument is cast.
+    def _job_running(self) -> bool:
+        import bpy
+
+        return bool(bpy.app.is_job_running(cast(Any, self.job_type)))
 
 
 def _window_manager(context: Context) -> WindowManager:

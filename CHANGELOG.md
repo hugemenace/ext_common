@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.0 — 2026-11-11
+
+### Features
+
+- Show ModalProgress in the status bar with a progress bar, the time elapsed and an estimate of the time left
+- Add JobWatch to note Esc while a Blender job runs
+
 ## 1.15.0 — 2026-11-10
 
 ### Features

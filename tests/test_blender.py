@@ -599,6 +599,7 @@ from {COMMON} import files
 
 root = {str(tmp_path / "folders")!r}
 print("UNSAVED", files.prepare_directory("//textures/"))
+print("RELATIVE", files.is_relative_to_unsaved_file("//textures/"), files.is_relative_to_unsaved_file(root))
 nested = os.path.join(root, "new", "nested")
 print("CREATED", files.prepare_directory(nested), os.path.isdir(nested))
 locked = os.path.join(root, "locked")
@@ -610,6 +611,7 @@ os.chmod(locked, 0o700)
 blend = os.path.join(root, "scene.blend")
 bpy.ops.wm.save_as_mainfile(filepath=blend)
 print("SAVED", files.prepare_directory("//textures/"), os.path.isdir(os.path.join(root, "textures")))
+print("RELATIVE SAVED", files.is_relative_to_unsaved_file("//textures/"))
 """
     completed = run_probe(os.environ[variable], tmp_path, script)
 
@@ -617,10 +619,12 @@ print("SAVED", files.prepare_directory("//textures/"), os.path.isdir(os.path.joi
     assert "UNSAVED //textures/ is relative to the .blend file. Save the file, or choose an absolute folder" in (
         completed.stdout
     )
+    assert "RELATIVE True False" in completed.stdout
     assert "CREATED None True" in completed.stdout
     assert "LOCKED True" in completed.stdout
     assert "BELOW LOCKED True" in completed.stdout
     assert "SAVED None True" in completed.stdout
+    assert "RELATIVE SAVED False" in completed.stdout
 
 
 @needs_blender

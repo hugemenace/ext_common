@@ -24,14 +24,18 @@ import tempfile
 from typing import Optional
 
 
-# Blender keeps a path that starts with `//` relative to the .blend file. If the file has not been saved,
-# `bpy.path.abspath` makes the path relative to Blender's working folder instead. So a relative path is
-# refused until the file is saved, to avoid writing into whichever folder Blender was started from.
+# Blender keeps a path that starts with `//` relative to the .blend file. If the file has not
+# been saved, `bpy.path.abspath` makes the path relative to Blender's working folder instead.
+def is_relative_to_unsaved_file(path: str) -> bool:
+    return path.startswith("//") and not bpy.data.filepath
+
+
+# A relative path is refused until the file is saved, to avoid writing into whichever folder Blender was started from.
 #
 # A folder can exist and still refuse new files, so a temporary file is written to it
 # to check. `os.access` is not used, because it ignores Windows' access control lists.
 def prepare_directory(path: str) -> Optional[str]:
-    if path.startswith("//") and not bpy.data.filepath:
+    if is_relative_to_unsaved_file(path):
         return f"{path} is relative to the .blend file. Save the file, or choose an absolute folder"
 
     directory = bpy.path.abspath(path)

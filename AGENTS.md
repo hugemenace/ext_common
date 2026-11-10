@@ -64,7 +64,7 @@ ext_common/
 ├── picking.py            the BVH tree of a BMesh, and the face, edge or vertex under the cursor
 ├── elements.py           the centre, plane and radius of a picked face, edge or vertex
 ├── images.py             image pixels as numpy arrays, data images, and keeping generated images in the file
-├── files.py              creates an output folder and checks that files can be written to it
+├── files.py              whether a path is relative to an unsaved file; output folders that can be written to
 ├── profiling.py          phase timings and peak memory for long operations
 ├── viewports.py          the 3D view's region, overlays and shading, and a stash that outlives the session
 ├── __init__.py           banner only; each module is imported on its own

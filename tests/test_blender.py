@@ -592,6 +592,39 @@ print("LINES", len(lines.points), len(lines.edges), lines.faces, arrangements.lo
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_prepare_directory_creates_the_folder_or_says_why_it_cannot(tmp_path: Path, variable: str) -> None:
+    script = f"""
+import os
+from {COMMON} import files
+
+root = {str(tmp_path / "folders")!r}
+print("UNSAVED", files.prepare_directory("//textures/"))
+nested = os.path.join(root, "new", "nested")
+print("CREATED", files.prepare_directory(nested), os.path.isdir(nested))
+locked = os.path.join(root, "locked")
+os.makedirs(locked)
+os.chmod(locked, 0o500)
+print("LOCKED", files.prepare_directory(locked) == f"Cannot write to {{locked}}: Permission denied")
+print("BELOW LOCKED", files.prepare_directory(os.path.join(locked, "inner")).startswith("Cannot create"))
+os.chmod(locked, 0o700)
+blend = os.path.join(root, "scene.blend")
+bpy.ops.wm.save_as_mainfile(filepath=blend)
+print("SAVED", files.prepare_directory("//textures/"), os.path.isdir(os.path.join(root, "textures")))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "UNSAVED //textures/ is relative to the .blend file. Save the file, or choose an absolute folder" in (
+        completed.stdout
+    )
+    assert "CREATED None True" in completed.stdout
+    assert "LOCKED True" in completed.stdout
+    assert "BELOW LOCKED True" in completed.stdout
+    assert "SAVED None True" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_lengths_and_angles_follow_the_scenes_units(tmp_path: Path, variable: str) -> None:
     script = f"""
 from math import pi

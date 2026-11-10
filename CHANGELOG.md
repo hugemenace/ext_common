@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.0 — 2026-11-10
+
+### Features
+
+- Add prepare_directory to create an output folder and check that files can be written to it
+- Add is_relative_to_unsaved_file to tell when a // path has no folder yet
+
 ## 1.14.0 — 2026-11-04
 
 ### Features

@@ -706,6 +706,54 @@ print("AGO", *(units.format_time_ago(seconds) for seconds in (5, 125, 3600, 7300
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_typed_lengths_and_angles_can_name_their_own_units(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from {COMMON} import units
+
+def parsed(parse, texts):
+    values = []
+
+    for text in texts:
+        try:
+            values.append(round(parse(text), 6))
+        except ValueError:
+            values.append("invalid")
+
+    return " ".join(str(value) for value in values)
+
+settings = bpy.context.scene.unit_settings
+lengths = ["5mm", "5MM", "2", "-1'6\\"", "1ft6in", "3inches", "1yd", "2cm1mm"]
+lengths += ["5mm.", "5i", "5mm3", "inf", "1e3", "--5"]
+settings.system = "IMPERIAL"
+settings.length_unit = "INCHES"
+print("INCHES", parsed(units.parse_length, lengths))
+settings.system = "METRIC"
+settings.length_unit = "MILLIMETERS"
+settings.scale_length = 0.5
+print("SCALED", parsed(units.parse_length, ["5mm", "5"]))
+settings.scale_length = 1.0
+settings.system = "NONE"
+print("NONE", parsed(units.parse_length, ["5mm", "5"]))
+angles = ["90", "90d", "45deg", "1.5r", "1rad", "90°", "90q", "90'"]
+print("DEGREES", parsed(units.parse_angle, angles))
+settings.system_rotation = "RADIANS"
+print("RADIANS", parsed(units.parse_angle, ["1", "90d"]))
+print("NUMBERS", parsed(units.parse_number, ["2.5", "-.5", "5.", "1mm", "nan", "1e3"]))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    lengths = "0.005 0.005 0.0508 -0.4572 0.4572 0.0762 0.9144 0.021 invalid invalid invalid invalid invalid invalid"
+    assert f"INCHES {lengths}" in completed.stdout
+    assert "SCALED 0.01 0.01" in completed.stdout
+    assert "NONE 0.005 5.0" in completed.stdout
+    assert "DEGREES 1.570796 1.570796 0.785398 1.5 1.0 1.570796 invalid invalid" in completed.stdout
+    assert "RADIANS 1.0 1.570796" in completed.stdout
+    assert "NUMBERS 2.5 -0.5 5.0 invalid invalid invalid" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_objects_and_materials_are_created_moved_and_cleaned_up(tmp_path: Path, variable: str) -> None:
     script = f"""
 from {COMMON} import meshes, objects, materials

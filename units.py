@@ -17,6 +17,7 @@
 # ~~~
 
 
+import re
 import bpy
 
 from typing import Optional
@@ -53,6 +54,34 @@ _LENGTH_UNITS: dict[str, _LengthUnit] = {
     "INCHES": ('"', 0.0254, 1),
     "THOU": ("thou", 0.0000254, 0),
 }
+
+_METERS_PER_YARD = 0.9144
+
+# Typed units are matched without regard to case, so each name here is lower case.
+_TYPED_LENGTH_NAMES = {
+    "KILOMETERS": ("km", "kilometer", "kilometers", "kilometre", "kilometres"),
+    "METERS": ("m", "meter", "meters", "metre", "metres"),
+    "CENTIMETERS": ("cm", "centimeter", "centimeters", "centimetre", "centimetres"),
+    "MILLIMETERS": ("mm", "millimeter", "millimeters", "millimetre", "millimetres"),
+    "MICROMETERS": ("µm", "um", "micrometer", "micrometers", "micrometre", "micrometres", "micron", "microns"),
+    "MILES": ("mi", "mile", "miles"),
+    "FEET": ("'", "ft", "foot", "feet"),
+    "INCHES": ('"', "in", "inch", "inches"),
+    "THOU": ("thou", "mil", "mils"),
+}
+
+_TYPED_LENGTH_FACTORS = {
+    name: _LENGTH_UNITS[unit][1]
+    for unit, names in _TYPED_LENGTH_NAMES.items()
+    for name in names
+} | {name: _METERS_PER_YARD for name in ("yd", "yard", "yards")}
+
+_TYPED_ANGLE_FACTORS = {
+    name: radians(1.0)
+    for name in ("°", "d", "deg", "degree", "degrees")
+} | {name: 1.0 for name in ("r", "rad", "radian", "radians")}
+
+_TYPED_TERM = re.compile(r"(?P<number>\d+\.?\d*|\.\d+)(?P<unit>[^\d.]*)")
 
 
 def _scene_unit_settings() -> Optional[UnitSettings]:
@@ -150,36 +179,44 @@ def format_time_ago(seconds: int) -> str:
 
 def parse_length(text: str) -> float:
     unit = _active_length_unit()
-    scale = _scale_length()
+    bare_factor = unit[1] if unit is not None else 1.0
 
-    if unit is None:
-        return _parse_raw(text) / scale
-
-    _, meters_per_unit, _ = unit
-
-    # Typed input is a bare number in the scene's length unit, so it is converted
-    # to metres here. Any other text, such as a half-typed "33..", is invalid.
-    if not _is_bare_number(text):
-        raise ValueError(text)
-
-    return float(text) * meters_per_unit / scale
+    # One Blender unit is one metre, so a value typed with its own unit is read in metres even with no unit system.
+    return _parse_with_units(text, _TYPED_LENGTH_FACTORS, bare_factor) / _scale_length()
 
 
 def parse_angle(text: str) -> float:
-    if _is_bare_number(text) and _active_angle_in_degrees():
-        return radians(float(text))
+    bare_factor = radians(1.0) if _active_angle_in_degrees() else 1.0
 
-    return float(text)
-
-
-def _parse_raw(text: str) -> float:
-    return float(text)
+    return _parse_with_units(text, _TYPED_ANGLE_FACTORS, bare_factor)
 
 
-def _is_bare_number(text: str) -> bool:
-    try:
-        float(text)
+def parse_number(text: str) -> float:
+    return _parse_with_units(text, {}, 1.0)
 
-        return True
-    except ValueError:
-        return False
+
+# Text is one or more numbers, each followed by a unit, such as "1'6\"", which are added together. A lone
+# number with no unit is multiplied by `bare_factor`. A leading "-" negates the whole value. Any other text
+# is invalid, including a half-typed "33.." and the words `float` accepts, such as "inf", "nan" and "1e3".
+def _parse_with_units(text: str, factors: dict[str, float], bare_factor: float) -> float:
+    body = text.removeprefix("-")
+    terms = list(_TYPED_TERM.finditer(body))
+
+    # `finditer` skips any text that no term matches, so the terms only cover the whole body if every part matched.
+    if not terms or "".join(term.group(0) for term in terms) != body:
+        raise ValueError(text)
+
+    if len(terms) == 1 and not terms[0].group("unit"):
+        total = float(terms[0].group("number")) * bare_factor
+    else:
+        total = 0.0
+
+        for term in terms:
+            factor = factors.get(term.group("unit").lower())
+
+            if factor is None:
+                raise ValueError(text)
+
+            total += float(term.group("number")) * factor
+
+    return -total if body != text else total

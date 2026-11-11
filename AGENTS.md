@@ -42,7 +42,8 @@ ext_common/
 ├── polygons.py           the point deepest inside a polygon, a port of polylabel
 ├── view_space.py         where points lead and which way they wind, as seen from the view
 ├── arrangements.py       splits crossing edges where they meet and fills the faces they enclose
-├── units.py              formats and parses lengths and angles in the scene's units, and says how long ago a time was
+├── units.py              formats lengths and angles in the scene's units, parses them in those or in units typed
+│                         with the value, and says how long ago a time was
 ├── drawing.py            GPU drawing for viewport overlays: points, lines, discs, fills, rounded rectangles
 ├── meshes.py             mesh access, the edit-mode BMesh and its active elements, the elements of a select mode,
 │                         linked groups of elements, temporary evaluated meshes, UV maps, edit-mode selections,

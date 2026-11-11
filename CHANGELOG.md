@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.0 — 2026-11-11
+
+### Features
+
+- Parse units typed with a length or angle, such as 5mm or 1'6"
+
 ## 1.16.1 — 2026-11-11
 
 ### Bug Fixes

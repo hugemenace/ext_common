@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.1 — 2026-11-11
+
+### Bug Fixes
+
+- Reload the shared modules when extension scripts are reloaded by Blender
+
 ## 1.16.0 — 2026-11-11
 
 ### Features

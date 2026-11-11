@@ -112,6 +112,7 @@ ext_common/
 ## How the Modules Fit Together
 
 - **Registration.** The add-on's root calls `bootstrap.register(HOST, modules)`. `bootstrap` asks `registration` for the groups in `ORDER`, then registers them. Each group is reloaded only after the groups before it have registered, so a module that imports a value such as `NATIVE_AVAILABLE` by name sees the value those groups set. A group that fails unwinds everything registered before it, and unregistering never stops part way.
+- **Reload Scripts.** Blender disables every add-on, reloads only each add-on's root module, then enables it again. The root calls `registration.reload_package` on its `common` before it reads anything from it, which reloads each loaded module after the siblings it imports from. The root imports `common`'s modules whole (`host.Host`, not `from .common.host import Host`), because a reload replaces the names inside a module but not the module object. If `script.reload` is called from Python, Blender runs the reload from a timer, so the Blender test calls `bpy.utils.load_scripts(reload_scripts=True)` directly.
 - **The restart after an update.** Only an add-on with a `native` group is held back, since a loaded native module can't be replaced until Blender quits.
   - **The record:** `<id>_version.json` in Blender's config folder holds the version, hash and process ID of the last full registration.
   - **When it holds back:** only when that record is from the same process and a different version or hash.

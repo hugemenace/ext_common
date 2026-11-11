@@ -18,6 +18,7 @@
 
 
 import ast
+import sys
 import pkgutil
 import importlib
 import traceback
@@ -103,6 +104,15 @@ def reload_registerables(registerables: Sequence[ModuleType]) -> None:
     for registerable in registerables:
         importlib.reload(registerable)
         _log_registerable("Reloaded", registerable)
+
+
+# Blender's Reload Scripts reloads only an add-on's root module, so the root calls this for the modules in
+# `common`. Modules that have not been imported yet are left out, since the next import loads them from disk.
+def reload_package(package_name: str) -> None:
+    loaded = [module for name, module in list(sys.modules.items()) if name.rpartition(".")[0] == package_name]
+
+    for module in sort_by_sibling_imports(loaded):
+        importlib.reload(module)
 
 
 def register_registerables(registerables: Sequence[ModuleType]) -> None:

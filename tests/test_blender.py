@@ -125,6 +125,36 @@ def test_the_probe_registers_and_unregisters_cleanly(tmp_path: Path, variable: s
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_reload_scripts_reloads_the_common_modules(tmp_path: Path, variable: str) -> None:
+    script = f"""
+import sys
+
+from pathlib import Path
+
+host_path = Path(sys.modules["{COMMON}.host"].__file__)
+host_path.write_text(host_path.read_text(encoding="utf-8") + "\\nRELOADED = True\\n", encoding="utf-8")
+
+# If `script.reload` is called from Python, Blender runs this call from a timer, and background Blender quits before
+# any timer runs. So the test makes the same call directly.
+bpy.utils.load_scripts(reload_scripts=True)
+
+host = sys.modules["{COMMON}.host"]
+bootstrap = sys.modules["{COMMON}.bootstrap"]
+probe = sys.modules["bl_ext.{REPOSITORY}.{EXTENSION_ID}"]
+print("RELOADED", getattr(host, "RELOADED", False))
+print("CURRENT", bootstrap.Host is host.Host, type(probe.HOST) is host.Host)
+print("ENABLED", addon_utils.check("bl_ext.{REPOSITORY}.{EXTENSION_ID}"))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "RELOADED True" in completed.stdout
+    assert "CURRENT True True" in completed.stdout
+    assert "ENABLED (True, True)" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_an_error_prints_its_traceback_in_the_background(tmp_path: Path, variable: str) -> None:
     script = 'print("RESULT", sorted(bpy.ops.wm.common_probe_fail()))\n'
     completed = run_probe(os.environ[variable], tmp_path, script)

@@ -176,6 +176,36 @@ def test_an_import_cycle_falls_back_to_alphabetical_order(tmp_path: Path, events
     assert [module.__name__ for module in registerables] == ["cycle.first", "cycle.second"]
 
 
+def test_reload_package_reloads_each_loaded_module_after_the_siblings_it_imports(
+    tmp_path: Path, events: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_package(tmp_path, {
+        "reloaded/__init__.py": "",
+        "reloaded/alpha.py": "from .charlie import VALUE\n",
+        "reloaded/bravo.py": "from . import alpha\n",
+        "reloaded/charlie.py": "VALUE = 1\n",
+        "reloaded/unused.py": "",
+    })
+    alpha = importlib.import_module("reloaded.alpha")
+    importlib.import_module("reloaded.bravo")
+    write_package(tmp_path, {"reloaded/charlie.py": "VALUE = 20\n"})
+    reloaded: list[str] = []
+    reload = importlib.reload
+
+    def recording_reload(module: ModuleType) -> ModuleType:
+        reloaded.append(module.__name__)
+
+        return reload(module)
+
+    monkeypatch.setattr(registration.importlib, "reload", recording_reload)
+
+    registration.reload_package("reloaded")
+
+    assert reloaded == ["reloaded.charlie", "reloaded.alpha", "reloaded.bravo"]
+    assert getattr(alpha, "VALUE") == 20
+    assert "reloaded.unused" not in sys.modules
+
+
 def test_each_group_reloads_after_the_groups_before_it_register(
     tmp_path: Path, addon: Path, events: list[tuple[str, str]]
 ) -> None:

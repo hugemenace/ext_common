@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0 — 2026-11-16
+
+### Features
+
+- Add setting records with property builders, a settings section drawer and the shared prediction settings
+
 ## 1.18.1 — 2026-11-16
 
 ### Bug Fixes

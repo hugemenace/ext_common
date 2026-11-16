@@ -339,6 +339,10 @@ groups = predict_menus.mode_groups(predict_menu.COMMON_PROBE_MT_predict.groups, 
 settings = predict_menu.SETTINGS["settings"]
 predict_menus.draw_predictions_into(Layout(items), bpy.context, predict_menu.PREDICTORS, groups, settings)
 print("INLINE", json.dumps(items))
+predict_menu.FAILING["failing"] = True
+predict_engine.reset()
+draw("FAILED")
+predict_menu.FAILING["failing"] = False
 print("OBJECT_COUNT", predict_engine.element_count(bpy.context, "OBJECT"), len(bpy.context.view_layer.objects))
 bpy.ops.object.mode_set(mode="EDIT")
 print("EDIT_COUNT", predict_engine.element_count(bpy.context, "EDIT_MESH"))
@@ -348,7 +352,8 @@ bpy.ops.object.mode_set(mode="OBJECT")
     completed = run_probe(os.environ[variable], tmp_path, script)
     assert completed.returncode == 0, completed.stdout + completed.stderr
     lines = {line.split(" ", 1)[0]: line.split(" ", 1)[1] for line in completed.stdout.splitlines() if " " in line}
-    drawn = {label: json.loads(lines[label]) for label in ("NOTHING", "AGAIN", "SELECTED", "SKIPPED", "OFF", "EDIT")}
+    labels = ("NOTHING", "AGAIN", "SELECTED", "SKIPPED", "OFF", "FAILED", "EDIT")
+    drawn = {label: json.loads(lines[label]) for label in labels}
     hello = "wm.common_probe_say_hello"
     pinned = ["operator", hello, "Pinned", "EXEC_DEFAULT", {}]
     footer = [["separator"], ["menu", "COMMON_PROBE_MT_main", "Footer..."]]
@@ -374,6 +379,8 @@ bpy.ops.object.mode_set(mode="OBJECT")
     assert json.loads(lines["INLINE"]) == [
         ["box", [["row", [["column", [["operator", hello, "Selected", "EXEC_DEFAULT", {}]]]]]]],
     ]
+    # Only Windows has a console window, and the tests run on Linux, so there is no button to open it.
+    assert drawn["FAILED"] == [pinned, ["separator"], ["label", "Predictions Failed"], *collapsed, *footer]
     assert lines["OBJECT_COUNT"] == "3 3"
     assert lines["EDIT_COUNT"] == "12"
     assert drawn["EDIT"] == [["operator", hello, "Hello Cube", "EXEC_DEFAULT", {}], *footer]

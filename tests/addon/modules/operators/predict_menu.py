@@ -33,12 +33,18 @@ RUNS: list[str] = []
 
 SETTINGS = {"settings": PredictionSettings(automatic_limits=False)}
 
+# If `failing` is set, the probe's predictor raises, to test how a menu draws a failed run.
+FAILING = {"failing": False}
+
 
 class ProbePredictor(PredictorBase):
     families = frozenset({"PROBE"})
 
     def run_predictions(self, context: bpy.types.Context, metadata: PredictionMetadata) -> None:
         RUNS.append(context.mode)
+        if FAILING["failing"]:
+            raise RuntimeError("The probe's predictor failed")
+
         selected = "PROBE::HAS_SELECTION" if metadata["selected_objects"] else "PROBE::NOTHING_SELECTED"
         self._store_tokens([selected])
 

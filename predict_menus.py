@@ -18,6 +18,7 @@
 
 
 import bpy
+import sys
 import math
 
 from bpy.types import Context, UILayout
@@ -195,7 +196,11 @@ class PredictMenuBase(SimpleMenuBase):
             if prediction_run.failed:
                 self._separator(drawn)
                 self.layout.label(text="Predictions Failed")
-                self.layout.operator("wm.console_toggle", text="Open System Console", icon="CONSOLE")
+
+                # Only Windows has a console window that Blender can toggle. On other
+                # systems, the console is the terminal that Blender was started from.
+                if sys.platform == "win32":
+                    self.layout.operator("wm.console_toggle", text="Open System Console", icon="CONSOLE")
                 drawn = True
 
             predictions = menu_predictions(groups, prediction_run.tokens or [], settings.group_menus)

@@ -21,10 +21,10 @@ import tomllib
 
 from pathlib import Path
 from types import ModuleType
-from typing import Any, NamedTuple
 from bpy.props import EnumProperty
-from collections.abc import Callable, Sequence
+from typing import Any, Protocol, NamedTuple
 from bpy.types import Context, UILayout, AddonPreferences
+from collections.abc import Callable, Iterable, Sequence, Container
 
 from .native import binary_path
 from .host import Host, Icon, log, root
@@ -62,6 +62,17 @@ PATREON_SPLIT = 2 / 3
 SEPARATOR_ROWS = 0.3
 BUTTON_SCALE = 1.2
 HINT_SPACING = 0.5
+
+# The share of a settings row that its label takes.
+LABEL_SPLIT = 0.4
+
+
+class Setting(Protocol):
+    @property
+    def attribute(self) -> str: ...
+
+    @property
+    def label(self) -> str: ...
 
 
 class Tab(NamedTuple):
@@ -218,6 +229,23 @@ def draw_native_state(layout: UILayout, host: Host, native: ModuleType, unavaila
         column.label(text=f"Expected: {binary_path(Path(native.__file__).parent)}")
     except ImportError as error:
         column.label(text=str(error))
+
+    layout.separator()
+
+
+# A setting in `inactive` has no effect because of another setting's value, so its row is greyed out.
+def draw_settings(
+    layout: UILayout, preferences: AddonPreferences, heading: str, icon: Icon, settings: Iterable[Setting],
+    inactive: Container[Setting] = (),
+) -> None:
+    layout.label(text=heading, icon=icon)
+    rows = layout.box().column()
+
+    for setting in settings:
+        row = rows.split(factor=LABEL_SPLIT)
+        row.enabled = setting not in inactive
+        row.label(text=setting.label)
+        row.prop(preferences, setting.attribute, text="")
 
     layout.separator()
 

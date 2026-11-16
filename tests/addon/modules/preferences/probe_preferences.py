@@ -26,8 +26,12 @@ from ... import HOST
 from ...common import ui
 from ..lib import keymap
 from ...common.host import package
+from ...common import predict_preferences
 from ...common.usage_stats import UsageStatsPreferences
 from ...common.preference_store import PreferenceStore, PreviousName
+from ...common.preferences import (
+    Amount, Choice, Limit, amount_property, choice_property, limit_property, toggle_property,
+)
 
 
 MODES = [("A", "A", ""), ("B", "B", ""), ("C", "C", "")]
@@ -40,9 +44,24 @@ def record_update(preferences: bpy.types.AddonPreferences, context: Context) -> 
     UPDATES.append("label")
 
 
+def record_toggle(preferences: bpy.types.AddonPreferences, context: Context) -> None:
+    UPDATES.append("toggle")
+
+
+CAPPED = Limit("capped", "Capped", "A limit with a hard maximum", 4, 1, 8, 8)
+SPEED = Amount("speed", "Speed", "An amount with a hard range", 0.5, 0.1, 2.0)
+SHAPE = Choice("shape", "Shape", "A choice of shapes", (("ROUND", "Round", ""), ("SQUARE", "Square", "")), "SQUARE")
+
+PREDICTIONS = (predict_preferences.ENABLED, predict_preferences.AUTOMATIC_SKIPPING, predict_preferences.MAX_TIME)
+
+
 def draw_general(layout: UILayout, preferences: AddonPreferences) -> None:
     for name in ("enabled", "count", "factor", "label", "mode", "flags", "colour"):
         layout.prop(preferences, name)
+
+    inactive = () if preferences.enable_auto_prediction_threshold else (predict_preferences.MAX_TIME,)
+    ui.draw_settings(layout, preferences, "Predictions", "SHADERFX", PREDICTIONS, inactive)
+    ui.draw_settings(layout, preferences, "Built", "PROPERTIES", (CAPPED, SPEED, SHAPE))
 
 
 TABS = (
@@ -64,6 +83,12 @@ class ProbePreferences(UsageStatsPreferences, bpy.types.AddonPreferences):
     flags: EnumProperty(name="Flags", items=FLAGS, options={"ENUM_FLAG"}, default={"Y"})
     colour: FloatVectorProperty(name="Colour", subtype="COLOR", size=3, min=0.0, max=1.0, default=(0.1, 0.2, 0.3))
     restart_needed: BoolProperty(name="Restart Needed", options={"SKIP_SAVE"})
+    enable_predictions: toggle_property(predict_preferences.ENABLED, update=record_toggle)
+    enable_auto_prediction_threshold: toggle_property(predict_preferences.AUTOMATIC_SKIPPING)
+    auto_prediction_max_time: limit_property(predict_preferences.MAX_TIME)
+    capped: limit_property(CAPPED)
+    speed: amount_property(SPEED)
+    shape: choice_property(SHAPE)
 
     def draw(self, context: Context) -> None:
         ui.draw_preferences(self, HOST, TABS)

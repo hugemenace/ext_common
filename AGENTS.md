@@ -29,12 +29,14 @@ ext_common/
 ├── operators.py          OperatorResult; ModalProgress, a modal operator's timer and its progress in the status bar,
 │                         with the time elapsed and an estimate of the time left; JobWatch, which notes Esc while a
 │                         Blender job runs; run_operator, which runs an operator by idname with a typed result
-├── preferences.py        get_preferences(kind)
+├── preferences.py        get_preferences(kind); the Toggle, Limit, Amount and Choice records a setting is described by,
+│                         and the properties built from them
 ├── preference_store.py   saves preferences to <id>_preferences.json and restores them
 ├── polling.py            the ctx_* checks, poll_with_message, the named bundles of checks, the context's objects,
 │                         and the mode and select modes
 ├── keymaps.py            the binding table, its registration, the preference rows, and bindings a preference switches
-├── ui.py                 the preference tabs, the About tab and its usage stats setting, the notices, the native module's state, menu titles and the sidebar tab
+├── ui.py                 the preference tabs, sections of settings, the About tab and its usage stats setting, the notices,
+│                         the native module's state, menu titles and the sidebar tab
 ├── usage_stats.py        the usage stats: the preferences mixin, counting operators and menus, the sends
 ├── usage_state.py        the usage stats file shared by Blender sessions, the beacons, and sending them
 ├── planes.py             Plane from a matrix, the view, an element or three points; projection and rays
@@ -54,6 +56,8 @@ ext_common/
 ├── predict_files.py      custom prediction files: writing and verifying them, and merging them into a table
 ├── predict_cache.py      each mode's tokens from each predictor, marked stale by depsgraph updates
 ├── predict_engine.py     PredictorBase, PredictionSettings, and running a mode's predictors within its limits
+├── predict_preferences.py the settings every add-on with predictions offers: predictions on or off, and automatic skipping
+│                         with its time limit
 ├── predict_edit_mesh.py  reading the edit mesh into an add-on's EditMeshAnalyser
 ├── predict_menus.py      SimpleMenuBase, PredictMenuBase, and predictions drawn inside another layout
 ├── predict_analysers.py  the analysers' stubs, which each add-on's native group imports
@@ -161,5 +165,6 @@ ext_common/
 - **The preferences UI.**
   - **The add-on's `draw`:** the preferences class's `draw` calls `ui.draw_preferences(self, HOST, TABS)`, which draws the notices, then the row of tabs, then the selected tab.
   - **Standard tabs:** `ui.keymap_tab` and `ui.about_tab` build them.
+  - **Settings:** an add-on describes each setting in its `config` group with a `Toggle`, `Limit`, `Amount` or `Choice` from `preferences`, and declares the property with the matching builder, such as `toggle_property`. `ui.draw_settings` draws a section of them: a heading with an icon, then a box with a row for each setting, its label beside its value. A setting with no effect because of another setting's value is passed as `inactive`, and is greyed out.
   - **The About tab:** reads the tagline, license and copyright from the add-on's `blender_manifest.toml`. Every add-on shows the same links, with only the documentation URL taken from `Host`, and the same Patreon box with the add-on's name in its message. The message is two fixed lines, because Blender's labels do not wrap and an estimate of how many characters fit depends on the user's font.
   - **The version:** only the preferences show the add-on's version. Menus take their titles from `ui.menu_title`, which leaves it out. Panels go in the add-on's own sidebar tab, named by `ui.sidebar_tab`, so their titles leave out the add-on's name too.

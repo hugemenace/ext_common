@@ -738,6 +738,102 @@ print("PATREON", ui.patreon_message(HOST))
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_settings_build_their_properties_and_draw_as_labelled_rows(tmp_path: Path, variable: str) -> None:
+    script = """
+import json
+
+
+class Layout:
+    def __init__(self, drawn):
+        self.drawn = drawn
+        self.enabled = True
+
+    def label(self, text="", icon="NONE"):
+        self.drawn.append(["label", text, icon])
+
+    def box(self):
+        return self
+
+    def column(self):
+        return self
+
+    def separator(self):
+        self.drawn.append(["separator"])
+
+    def split(self, factor):
+        row = Layout(self.drawn)
+        self.drawn.append(["split", factor])
+
+        return row
+
+    def prop(self, data, name, text=None):
+        self.drawn.append(["prop", name, text, self.enabled])
+
+
+properties = preferences().bl_rna.properties
+built = {}
+for name in ("enable_predictions", "auto_prediction_max_time", "capped", "speed", "shape"):
+    prop = properties[name]
+    entry = {"name": prop.name, "description": prop.description, "default": prop.default}
+    if prop.type in {"INT", "FLOAT"}:
+        entry["range"] = [round(prop.hard_min, 4), round(prop.hard_max, 4), round(prop.soft_max, 4)]
+    if prop.type == "ENUM":
+        entry["items"] = list(prop.enum_items.keys())
+    built[name] = entry
+print("BUILT", json.dumps(built))
+
+preferences().enable_predictions = False
+print("UPDATES", probe_preferences.UPDATES)
+
+drawn = []
+preferences().enable_auto_prediction_threshold = False
+probe_preferences.draw_general(Layout(drawn), preferences())
+print("DRAWN", json.dumps(drawn[7:]))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, RESTART + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    built = {
+        "enable_predictions": {
+            "name": "Context-Aware Predictions",
+            "description": "List the tools that fit the selection at the top of the menu",
+            "default": True,
+        },
+        "auto_prediction_max_time": {
+            "name": "Time Limit (ms)",
+            "description": "How long the predictions can take before scenes of that size are skipped, in milliseconds",
+            "default": 250,
+            "range": [50, 2147483647, 5000],
+        },
+        "capped": {"name": "Capped", "description": "A limit with a hard maximum", "default": 4, "range": [1, 8, 8]},
+        "speed": {
+            "name": "Speed", "description": "An amount with a hard range", "default": 0.5, "range": [0.1, 2.0, 2.0],
+        },
+        "shape": {
+            "name": "Shape", "description": "A choice of shapes", "default": "SQUARE", "items": ["ROUND", "SQUARE"],
+        },
+    }
+    rows = [
+        ["split", 0.4], ["label", "Context-Aware Predictions", "NONE"], ["prop", "enable_predictions", "", True],
+        ["split", 0.4], ["label", "Automatic Skipping", "NONE"], ["prop", "enable_auto_prediction_threshold", "", True],
+        ["split", 0.4], ["label", "Time Limit (ms)", "NONE"], ["prop", "auto_prediction_max_time", "", False],
+    ]
+    built_rows = [
+        ["split", 0.4], ["label", "Capped", "NONE"], ["prop", "capped", "", True],
+        ["split", 0.4], ["label", "Speed", "NONE"], ["prop", "speed", "", True],
+        ["split", 0.4], ["label", "Shape", "NONE"], ["prop", "shape", "", True],
+    ]
+    drawn = [
+        ["label", "Predictions", "SHADERFX"], *rows, ["separator"],
+        ["label", "Built", "PROPERTIES"], *built_rows, ["separator"],
+    ]
+    assert f"BUILT {json.dumps(built)}" in completed.stdout
+    assert "UPDATES ['toggle']" in completed.stdout
+    assert f"DRAWN {json.dumps(drawn)}" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_the_plane_circle_and_polygon_helpers_give_the_worked_answers(tmp_path: Path, variable: str) -> None:
     script = f"""
 from math import pi

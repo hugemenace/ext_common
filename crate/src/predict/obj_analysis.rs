@@ -118,6 +118,85 @@ pub fn strip_common_affixes_inner(name: &str) -> String {
     name
 }
 
+fn is_side_separator(byte: u8) -> bool {
+    matches!(byte, b'.' | b' ' | b'-' | b'_')
+}
+
+fn flip_side_letter(byte: u8) -> Option<char> {
+    match byte {
+        b'l' => Some('r'),
+        b'r' => Some('l'),
+        b'L' => Some('R'),
+        b'R' => Some('L'),
+        _ => None,
+    }
+}
+
+fn find_ignore_case(name: &str, word: &str) -> Option<usize> {
+    name.as_bytes()
+        .windows(word.len())
+        .position(|window| window.eq_ignore_ascii_case(word.as_bytes()))
+}
+
+// `object.select_mirror` flips each name with Blender's `BLI_string_flip_side_name`, with the number dropped,
+// and selects the object with the flipped name. This follows the same rules. `None` means no side was flipped.
+// Blender also drops the number from a name with no side, so `Cube.001` selects `Cube`, which is not a mirror.
+pub fn flip_side_name(name: &str) -> Option<String> {
+    if name.len() < 3 {
+        return None;
+    }
+
+    let mut name = name;
+    if name.as_bytes().last().is_some_and(u8::is_ascii_digit)
+        && let Some(index) = name.rfind('.')
+        && name.as_bytes().get(index + 1).is_some_and(u8::is_ascii_digit)
+    {
+        name = &name[..index];
+    }
+
+    let bytes = name.as_bytes();
+    let length = bytes.len();
+
+    if length > 1
+        && is_side_separator(bytes[length - 2])
+        && let Some(side) = flip_side_letter(bytes[length - 1])
+    {
+        return Some(format!("{}{side}", &name[..length - 1]));
+    }
+    if length > 1
+        && is_side_separator(bytes[1])
+        && let Some(side) = flip_side_letter(bytes[0])
+    {
+        return Some(format!("{side}{}", &name[1..]));
+    }
+
+    // Blender only looks at the first match of each word, and only flips it at the start or the end of the
+    // name. The flipped word keeps the case of the word it replaces: lower case, upper case or title case.
+    if length > 5 {
+        for (word, lower, upper, title) in [("right", "left", "LEFT", "Left"), ("left", "right", "RIGHT", "Right")] {
+            let Some(index) = find_ignore_case(name, word) else {
+                continue;
+            };
+            if index != 0 && index != length - word.len() {
+                continue;
+            }
+
+            let found = &bytes[index..];
+            let replace = if found[0] == word.as_bytes()[0] {
+                lower
+            } else if found[1] == word.as_bytes()[1].to_ascii_uppercase() {
+                upper
+            } else {
+                title
+            };
+
+            return Some(format!("{}{replace}{}", &name[..index], &name[index + word.len()..]));
+        }
+    }
+
+    None
+}
+
 pub fn levenshtein_distance_inner(first: &str, second: &str) -> i32 {
     let (longer, shorter) = if first.len() >= second.len() {
         (first, second)
@@ -572,11 +651,11 @@ impl ObjectAnalyser {
             tokens.push(OBJECTS_TARGET_HAS_VOLUME.into());
         }
 
-        if active_name.len() >= 2 && active_name.as_bytes()[1] == b'.' {
-            let first_letter = active_name.as_bytes()[0].to_ascii_lowercase();
-            if first_letter == b'r' || first_letter == b'l' {
-                tokens.push(OBJECTS_TARGET_HAS_MIRROR_AFFIX.into());
-            }
+        // Select Mirror would select nothing if no object has the flipped name.
+        if let Some(flipped) = flip_side_name(active_name)
+            && self.obj_names.contains(&flipped)
+        {
+            tokens.push(OBJECTS_TARGET_HAS_MIRROR_AFFIX.into());
         }
         if contains_lowercase(active_name, "_high") {
             tokens.push(OBJECTS_TARGET_HAS_HIGH_LOD_AFFIX.into());

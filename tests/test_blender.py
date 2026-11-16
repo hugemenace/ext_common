@@ -26,6 +26,7 @@ import subprocess
 from pathlib import Path
 
 from ..tooling.lib.smoke import smoke_test
+from .test_analyse_objects import MIRROR_NAMES
 from .conftest import FAILING_PATH, REJECTED_PATH, Service
 
 
@@ -384,6 +385,40 @@ bpy.ops.object.mode_set(mode="OBJECT")
     assert lines["OBJECT_COUNT"] == "3 3"
     assert lines["EDIT_COUNT"] == "12"
     assert drawn["EDIT"] == [["operator", hello, "Hello Cube", "EXEC_DEFAULT", {}], *footer]
+
+
+# The analyser gives `OBJECTS::TARGET_HAS_MIRROR_AFFIX` for the names in `MIRROR_NAMES` that Select
+# Mirror flips, so each pair of names is selected here with `object.select_mirror`. `Cube.001` has
+# no side, so the analyser does not give the token, but Select Mirror still selects `Cube`.
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_select_mirror_selects_the_mirrored_names(tmp_path: Path, variable: str) -> None:
+    pairs = [*MIRROR_NAMES, ("Cube.001", "Cube", True)]
+    script = f"""
+import json
+
+for active, other in {[(active, other) for active, other, _ in pairs]!r}:
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj)
+
+    for name in (active, other):
+        if name is not None:
+            bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, None))
+
+    bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = bpy.data.objects[active]
+    bpy.data.objects[active].select_set(True)
+    bpy.ops.object.select_mirror(extend=True)
+    print("MIRRORED", json.dumps([active, other, other is not None and bpy.data.objects[other].select_get()]))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    mirrored = [
+        json.loads(line.split(" ", 1)[1]) for line in completed.stdout.splitlines() if line.startswith("MIRRORED ")
+    ]
+
+    assert mirrored == [[active, other, selected] for active, other, selected in pairs]
 
 
 # Blender filters the `type` values when the operator's properties are set, so each value is

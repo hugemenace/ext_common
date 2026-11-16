@@ -17,11 +17,46 @@
 # ~~~
 
 
+import pytest
 import numpy as np
 
 from numpy.typing import NDArray
 
 from .predict_shared import ObjectAnalyser, HIERARCHY, OBJECTS, SCENE, SELECTION
+
+
+# Each active object, the other object in the scene, and whether Select Mirror selects the other object, as
+# measured in Blender 4.5.0 and 5.3.0. `test_blender.py` checks this table against `object.select_mirror`.
+MIRROR_NAMES: list[tuple[str, str | None, bool]] = [
+    ("Arm.L", "Arm.R", True),
+    ("Arm.R", "Arm.L", True),
+    ("arm.l", "arm.r", True),
+    ("Arm_L", "Arm_R", True),
+    ("Arm-L", "Arm-R", True),
+    ("Arm L", "Arm R", True),
+    ("L.Arm", "R.Arm", True),
+    ("r_arm", "l_arm", True),
+    ("L-Arm", "R-Arm", True),
+    ("L Arm", "R Arm", True),
+    ("LeftArm", "RightArm", True),
+    ("ArmLeft", "ArmRight", True),
+    ("arm_left", "arm_right", True),
+    ("ARM_LEFT", "ARM_RIGHT", True),
+    ("rightArm", "leftArm", True),
+    ("RIGHT_ARM", "LEFT_ARM", True),
+    ("Bright", "Bleft", True),
+    ("UpperLeftArm", "UpperRightArm", False),
+    ("Arm.L.001", "Arm.R", True),
+    ("Arm.L.001", "Arm.R.001", False),
+    ("Arm.L", "Arm.R.001", False),
+    ("Arm.L", "Arm.r", False),
+    ("Arm.L", "Arm.L.001", False),
+    ("LR", "RL", False),
+    ("Arm.X", "Arm.Y", False),
+    ("Arm_l2", "Arm_r2", False),
+    ("ArmL", "ArmR", False),
+    ("Arm.L", None, False),
+]
 
 
 def _objects(
@@ -222,26 +257,20 @@ class TestAnalyseObjects:
         assert OBJECTS.TARGET_HAS_DIMENSIONS in tokens
         assert OBJECTS.TARGET_HAS_VOLUME in tokens
 
-    def test_mirror_affix_prefix(self) -> None:
+    @pytest.mark.parametrize(("active", "other", "mirrored"), MIRROR_NAMES)
+    def test_mirror_affix_matches_select_mirror(self, active: str, other: str | None, mirrored: bool) -> None:
+        names = [active] if other is None else [active, other]
         tokens = _objects(
-            names=["L.Arm"], types=["MESH"],
-            flags=np.array([1], dtype=np.int32),
-            active_index=0,
+            names=names, types=["EMPTY"] * len(names), flags=np.ones(len(names), dtype=np.int32), active_index=0,
         )
-        assert OBJECTS.TARGET_HAS_MIRROR_AFFIX in tokens
+        assert (OBJECTS.TARGET_HAS_MIRROR_AFFIX in tokens) == mirrored
 
-    def test_mirror_affix_lowercase(self) -> None:
+    # Select Mirror also selects `Cube` from `Cube.001`, because Blender drops the number
+    # from every name it flips. Neither name has a side, so the token is not given.
+    def test_no_mirror_affix_for_a_copy_without_a_side(self) -> None:
         tokens = _objects(
-            names=["r.leg"], types=["MESH"],
-            flags=np.array([1], dtype=np.int32),
-            active_index=0,
-        )
-        assert OBJECTS.TARGET_HAS_MIRROR_AFFIX in tokens
-
-    def test_no_mirror_affix_for_plain_name(self) -> None:
-        tokens = _objects(
-            names=["Cube"], types=["MESH"],
-            flags=np.array([1], dtype=np.int32),
+            names=["Cube.001", "Cube"], types=["MESH", "MESH"],
+            flags=np.ones(2, dtype=np.int32),
             active_index=0,
         )
         assert OBJECTS.TARGET_HAS_MIRROR_AFFIX not in tokens

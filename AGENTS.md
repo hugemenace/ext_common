@@ -64,7 +64,7 @@ ext_common/
 │                         across Blender versions
 ├── bones.py              an object's armature and pose, and the pose bone selection across Blender versions
 ├── curves.py             an object's curve, its control points and their selection
-├── mesh_arrays.py        triangles, world-space vectors, UVs and attributes as flat numpy arrays
+├── mesh_arrays.py        triangles, the topology, world-space vectors, UVs and attributes as flat numpy arrays
 ├── objects.py            creates, parents, aligns, measures, selects, duplicates and removes objects
 ├── attributes.py         mesh domains, and named attributes read and written in edit mode
 ├── vertex_groups.py      the active deform layer, and vertex group weights read and written in edit mode
@@ -117,7 +117,7 @@ ext_common/
   - a tab;
   - an operator.
 - **Rust** runs through `check.py`'s `rust` check, which covers `crate` and `test_module`.
-- **The analysers** are tested in `tests/test_analyse_<mode>.py` and `tests/test_helper_functions.py`, through `test_module`, a native module whose `#[pymodule]` only calls `common::register`. Build it first with `build_native.py`. `tests/test_predict_analysers.py` checks that the stubs in `predict_analysers.py` declare exactly what `register` adds, with each parameter in order.
+- **The analysers** are tested in `tests/test_analyse_<mode>.py`, `tests/test_analyse_shape.py` and `tests/test_helper_functions.py`, through `test_module`, a native module whose `#[pymodule]` only calls `common::register`. Build it first with `build_native.py`. `tests/test_predict_analysers.py` checks that the stubs in `predict_analysers.py` declare exactly what `register` adds, with each parameter in order.
 - **Drawing can't be tested headlessly.** Blender has no layout or GPU drawing in the background. After changing a popup, a notice, a preference tab or `drawing`, check it by hand in a running Blender, with the probe or an add-on that uses it installed.
 - `tests/` is a package, so tests import the modules relatively (`from .. import registration`).
 
@@ -140,7 +140,7 @@ ext_common/
   - **Sends:** at startup and then hourly, on another thread. An install beacon is sent until one is accepted for the running version. Counts are taken out of the file for a send. They are put back if the send fails, and dropped if the service rejects them with 400, 413 or 415. Any other status is a failed send, because Cloudflare, in front of the service, can answer another 4xx, such as 403 or 429, to a beacon the service would accept. A redirect is not followed, and counts as a failed send, because a sign-in page in front of the service would answer 200. Nothing is sent when Blender quits, so the next session sends the counts a session left. At startup, saved counts older than 24 hours, or from an earlier version, are dropped.
   - **The store:** `PreferenceStore` copies properties a class inherits from a mixin onto the class with its chained callback, so a change to the setting is saved straight away. Blender uses the class's own declaration in place of the mixin's.
 - **Predictions.** A predict menu predicts which of its operators fit the context, from tokens such as `OBJECTS::TARGET_HAS_PARENT`.
-  - **Tokens and analysers:** each token family is a class in `predict_tokens`, and every token but `GLOBAL`'s is also a constant in `crate/src/predict/tokens.rs`, produced by an analyser in `crate`. Each analyser reads one mode's data. `register` adds the analysers to an add-on's native module, so its predictors call them through that module. A new token goes in both files, and `tests/test_predict_tokens.py` checks that they agree.
+  - **Tokens and analysers:** each token family is a class in `predict_tokens`, and every token but `GLOBAL`'s is also a constant in `crate/src/predict/tokens.rs`, produced by an analyser in `crate`. Most analysers read one mode's data. `MeshShapeAnalyser` reads each selected mesh in object mode and gives the `SHAPE` tokens that every one of them has, and `SHAPE::HAS_OVERLAPPING_VERTICES` if any of them has vertices closer than 0.1 mm. `register` adds the analysers to an add-on's native module, so its predictors call them through that module. A new token goes in both files, and `tests/test_predict_tokens.py` checks that they agree.
   - **Predictors:** a mode's predictors read its data and store tokens. A predictor that sets `families` only runs for a menu whose entries match a token of one of those families. `predict_engine` adds the `GLOBAL` tokens for the mode, the select mode and how the predictions ran.
   - **Groups:** a menu's `groups` are operator tables, each a dict of modes, operator sets and variants. An entry is predicted if any item of its `match_tokens` matches: a token, or a group of tokens that must all be present. Predictions are sorted by `score`.
   - **The cache:** each predictor's tokens are kept for each mode until a depsgraph update to the mode's data marks them stale. A UV selection without sync does not reach the depsgraph, so UV tokens are also stale once the last registered operator changes. The add-on calls `predict_cache.register` and `unregister` to add and remove the handler.

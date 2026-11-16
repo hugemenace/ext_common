@@ -19,10 +19,10 @@
 
 import numpy as np
 
-from typing import Any, cast
 from mathutils import Matrix
 from numpy.typing import NDArray
 from collections.abc import Collection
+from typing import Any, NamedTuple, cast
 from bpy.types import Mesh, MeshUVLoopLayer
 
 
@@ -67,6 +67,19 @@ _SHARP_EDGE_ATTRIBUTE = "sharp_edge"
 
 # Each corner's vertex. A mesh with no corners has no such attribute.
 _CORNER_VERT_ATTRIBUTE = ".corner_vert"
+
+# The attributes Blender keeps a mesh's topology in. A mesh with
+# no edges or no corners has no such edge or corner attribute.
+_POSITION_ATTRIBUTE = "position"
+_EDGE_VERTS_ATTRIBUTE = ".edge_verts"
+_CORNER_EDGE_ATTRIBUTE = ".corner_edge"
+
+
+class TopologyArrays(NamedTuple):
+    positions: NDArray[np.float32]
+    edge_verts: NDArray[np.int32]
+    corner_verts: NDArray[np.int32]
+    corner_edges: NDArray[np.int32]
 
 
 # Blender triangulates the mesh, so the triangles match the ones Blender draws. The
@@ -195,6 +208,26 @@ def read_attribute_rgba(mesh: Mesh, name: str) -> tuple[NDArray[np.float32] | No
     return np.ascontiguousarray(values.ravel(), dtype=np.float32), attribute.domain == "CORNER"
 
 
+# `foreach_get` on `mesh.edges` or `mesh.loops` reads one element at a time through RNA, which takes over 100
+# ms on a dense mesh. So each array is read from the attribute Blender keeps it in, which is a single copy.
+def topology_arrays(mesh: Mesh) -> TopologyArrays:
+    return TopologyArrays(
+        _attribute_values(mesh, _POSITION_ATTRIBUTE, "vector", 3, np.float32),
+        _attribute_values(mesh, _EDGE_VERTS_ATTRIBUTE, "value", 2, np.int32),
+        _attribute_values(mesh, _CORNER_VERT_ATTRIBUTE, "value", 1, np.int32),
+        _attribute_values(mesh, _CORNER_EDGE_ATTRIBUTE, "value", 1, np.int32),
+    )
+
+
+# The first corner of each face. Each face's corners run to the next
+# face's first corner, because Blender keeps the corners in face order.
+def face_starts(mesh: Mesh) -> NDArray[np.int32]:
+    starts = np.empty(len(mesh.polygons), dtype=np.int32)
+    mesh.polygons.foreach_get("loop_start", starts)
+
+    return starts
+
+
 # The two vertices of each sharp edge, as a flat array of pairs. A mesh with no sharp edge has no attribute.
 def sharp_edge_vertices(mesh: Mesh) -> NDArray[np.int32]:
     attribute = mesh.attributes.get(_SHARP_EDGE_ATTRIBUTE)
@@ -289,3 +322,18 @@ def _normalised(vectors: NDArray[np.float32]) -> NDArray[np.float32]:
     np.divide(vectors, lengths, out=vectors, where=lengths > 0.0)
 
     return np.ascontiguousarray(vectors.ravel(), dtype=np.float32)
+
+
+# A mesh with none of an attribute's elements has no such attribute, so the attribute reads as an empty array.
+def _attribute_values(
+    mesh: Mesh, name: str, field: str, components: int, dtype: type[np.generic],
+) -> NDArray[Any]:
+    attribute: Any = mesh.attributes.get(name)
+
+    if attribute is None:
+        return np.empty(0, dtype=dtype)
+
+    values = np.empty(len(attribute.data) * components, dtype=dtype)
+    attribute.data.foreach_get(field, values)
+
+    return values

@@ -1583,6 +1583,34 @@ for name in ("Suzanne", "Circle"):
     same = np.array_equal(fast_vertices, slow_vertices) and np.array_equal(fast_polygons, slow_polygons)
     print("AGREES", name, len(fast_polygons) > 0, same)
 empty = mesh_arrays.loop_triangles(bpy.data.meshes.new("Empty"))
+
+# The topology is read from Blender's attributes, and must be what the slower element reads give. A mesh with loose
+# vertices only, or loose edges only, has no edge or corner attributes.
+def read_topology_one_by_one(mesh):
+    arrays = []
+    for collection, field, width, dtype in (
+        (mesh.vertices, "co", 3, np.float32),
+        (mesh.edges, "vertices", 2, np.int32),
+        (mesh.loops, "vertex_index", 1, np.int32),
+        (mesh.loops, "edge_index", 1, np.int32),
+    ):
+        values = np.empty(len(collection) * width, dtype=dtype)
+        collection.foreach_get(field, values)
+        arrays.append(values)
+    return arrays
+
+loose = bpy.data.meshes.new("Loose")
+loose.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [])
+wire = bpy.data.meshes.new("Wire")
+wire.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1), (1, 2)], [])
+for mesh in (bpy.data.objects["Suzanne"].data, cube.data, loose, wire, bpy.data.meshes.new("Nothing")):
+    fast = mesh_arrays.topology_arrays(mesh)
+    slow = read_topology_one_by_one(mesh)
+    same = all(np.array_equal(first, second) and first.dtype == second.dtype for first, second in zip(fast, slow))
+    print("TOPOLOGY", mesh.name, [len(array) for array in fast], same)
+    starts = mesh_arrays.face_starts(mesh)
+    sizes = np.diff(np.append(starts, len(fast.corner_verts)))
+    print("FACES", mesh.name, len(starts), sizes.tolist() == [len(face.vertices) for face in mesh.polygons])
 print("EMPTY", [len(array) for array in empty], [str(array.dtype) for array in empty])
 print("REVERSED", mesh_arrays.reversed_winding(np.array([0, 1, 2, 3, 4, 5], dtype=np.int32)).tolist())
 uv_layer = meshes.resolve_uv_layer(cube.data, "")
@@ -1645,6 +1673,13 @@ print("TRIANGULATED", meshes.untriangulated_names([cube], depsgraph))
     assert "AGREES Circle True True" in completed.stdout
     assert "EMPTY [0, 0, 0] ['int32', 'int32', 'int32']" in completed.stdout
     assert "REVERSED [0, 2, 1, 3, 5, 4]" in completed.stdout
+    assert "TOPOLOGY Suzanne [1521, 2010, 1968, 1968] True" in completed.stdout
+    assert "TOPOLOGY Cube [24, 24, 24, 24] True" in completed.stdout
+    assert "TOPOLOGY Loose [9, 0, 0, 0] True" in completed.stdout
+    assert "TOPOLOGY Wire [9, 4, 0, 0] True" in completed.stdout
+    assert "TOPOLOGY Nothing [0, 0, 0, 0] True" in completed.stdout
+    assert "FACES Suzanne 500 True" in completed.stdout
+    assert "FACES Wire 0 True" in completed.stdout
     assert "UV UVMap None 48" in completed.stdout
     assert "FLAGS 24 bool False 24 bool" in completed.stdout
     assert "POSITIONS (1.0, 0.0, 0.0) (3.0, 1.0, 1.0)" in completed.stdout

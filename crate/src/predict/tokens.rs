@@ -376,3 +376,19 @@ pub const UV_HAS_MULTIPLE_TILES: &str = "UV::HAS_MULTIPLE_TILES";
 // Two faces overlap in UV space, in the same island or not. Faces
 // that only touch along an edge or at a vertex do not count.
 pub const UV_HAS_OVERLAPPING_FACES: &str = "UV::HAS_OVERLAPPING_FACES";
+
+// Every selected mesh has edges and no faces, and no vertex joins more than two edges.
+pub const SHAPE_EDGE_CHAINS: &str = "SHAPE::EDGE_CHAINS";
+// Every selected mesh is edge chains, and each mesh's vertices are on one plane.
+pub const SHAPE_PLANAR_EDGE_CHAINS: &str = "SHAPE::PLANAR_EDGE_CHAINS";
+// Every selected mesh has faces, every edge borders one or two faces, and each mesh's vertices are on one plane.
+pub const SHAPE_PLANAR_SURFACE: &str = "SHAPE::PLANAR_SURFACE";
+// Every selected mesh has faces and every edge borders one or two faces, and no mesh's vertices are on one plane.
+pub const SHAPE_NON_PLANAR_SURFACE: &str = "SHAPE::NON_PLANAR_SURFACE";
+// Every selected mesh has faces and every edge borders one or two
+// faces, and each mesh has an edge that borders only one face.
+pub const SHAPE_OPEN_SURFACE: &str = "SHAPE::OPEN_SURFACE";
+// A selected mesh has two vertices closer than 0.1 mm.
+pub const SHAPE_HAS_OVERLAPPING_VERTICES: &str = "SHAPE::HAS_OVERLAPPING_VERTICES";
+// Every selected mesh is one four-cornered face, whose sides meet at right angles.
+pub const SHAPE_RECTANGLE: &str = "SHAPE::RECTANGLE";

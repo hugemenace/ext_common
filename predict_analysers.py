@@ -181,3 +181,16 @@ if TYPE_CHECKING:
         def set_faces(self, select: Any, loop_offsets: Any) -> None: ...
         def set_mode(self, flags: int) -> None: ...
         def analyse(self) -> list[str]: ...
+
+    # Each selected mesh is added, and `analyse` gives the shape tokens that every mesh added has.
+    class MeshShapeAnalyser:
+        def add_mesh(
+            self,
+            positions: Any,
+            edges: Any,
+            corner_verts: Any,
+            corner_edges: Any,
+            face_count: int,
+        ) -> None: ...
+
+        def analyse(self) -> list[str]: ...

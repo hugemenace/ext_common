@@ -220,6 +220,10 @@ def is_triangulate_modifier(modifier: Modifier) -> bool:
     return modifier.type == "TRIANGULATE"
 
 
+def is_weighted_normal_modifier(modifier: Modifier) -> bool:
+    return modifier.type == "WEIGHTED_NORMAL"
+
+
 def is_vertex_bevel_modifier(modifier: Modifier) -> bool:
     return isinstance(modifier, BevelModifier) and modifier.affect == "VERTICES"
 

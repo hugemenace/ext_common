@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0 — 2026-11-17
+
+### Features
+
+- Add an outside sculpt mode polling check
+
 ## 1.19.0 — 2026-11-16
 
 ### Features

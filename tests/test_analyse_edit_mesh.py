@@ -2005,3 +2005,138 @@ class TestFillTokens:
         tokens = _mesh(data, mode_flags=MODE_EDGE)
         assert MESH.SELECTION_IS_GRID_FILLABLE in tokens
         assert MESH.SELECTION_IS_FILLABLE not in tokens
+
+
+# Two unit squares that touch at one corner, vertex 2, so they share a vertex but no edge.
+def _make_corner_quads() -> _Mesh:
+    mesh = _Mesh()
+    corners = [(0, 0), (1, 0), (1, 1), (0, 1), (2, 1), (2, 2), (1, 2)]
+    verts = [mesh.add_vert(x, y, 0) for x, y in corners]
+    for face in ((0, 1, 2, 3), (2, 4, 5, 6)):
+        face_verts = [verts[index] for index in face]
+        edges = [mesh.add_edge(vert, face_verts[(step + 1) % 4]) for step, vert in enumerate(face_verts)]
+        mesh.add_face(face_verts, edges)
+
+    return mesh
+
+
+# Each token matches what a tool that sets lengths needs: exactly two vertices in different positions,
+# edges that each have a length and share no vertex, or quads that each have an area and share no vertex.
+class TestAnalyseEditMeshSeparateSelections:
+    def test_two_vertices_on_an_edge_are_a_non_coincident_pair(self) -> None:
+        data = _make_quad().build()
+        data["vert_select"][[0, 1]] = 1
+        assert VERTICES.SELECTION_IS_NON_COINCIDENT_PAIR in _mesh(data, mode_flags=MODE_VERT)
+
+    def test_two_unconnected_vertices_are_a_non_coincident_pair(self) -> None:
+        data = _make_quad().build()
+        data["vert_select"][[0, 2]] = 1
+        assert VERTICES.SELECTION_IS_NON_COINCIDENT_PAIR in _mesh(data, mode_flags=MODE_VERT)
+
+    def test_one_or_three_vertices_are_not_a_pair(self) -> None:
+        for selected in ([0], [0, 1, 2]):
+            data = _make_quad().build()
+            data["vert_select"][selected] = 1
+            assert VERTICES.SELECTION_IS_NON_COINCIDENT_PAIR not in _mesh(data, mode_flags=MODE_VERT)
+
+    def test_two_coincident_vertices_are_not_a_pair(self) -> None:
+        mesh = _Mesh()
+        mesh.add_vert(0, 0, 0)
+        mesh.add_vert(0, 0, 0)
+        data = mesh.build()
+        data["vert_select"][:] = 1
+        assert VERTICES.SELECTION_IS_NON_COINCIDENT_PAIR not in _mesh(data, mode_flags=MODE_VERT)
+
+    def test_pair_is_only_given_in_vertex_mode(self) -> None:
+        data = _make_quad().build()
+        data["vert_select"][[0, 1]] = 1
+        assert VERTICES.SELECTION_IS_NON_COINCIDENT_PAIR not in _mesh(data, mode_flags=MODE_EDGE)
+
+    def test_one_edge_is_separate(self) -> None:
+        data = _make_quad().build()
+        data["edge_select"][0] = 1
+        assert EDGES.SELECTION_IS_SEPARATE in _mesh(data, mode_flags=MODE_EDGE)
+
+    def test_opposite_edges_are_separate(self) -> None:
+        data = _make_quad().build()
+        data["edge_select"][[0, 2]] = 1
+        assert EDGES.SELECTION_IS_SEPARATE in _mesh(data, mode_flags=MODE_EDGE)
+
+    def test_edges_that_share_a_vertex_are_not_separate(self) -> None:
+        data = _make_quad().build()
+        data["edge_select"][[0, 1]] = 1
+        assert EDGES.SELECTION_IS_SEPARATE not in _mesh(data, mode_flags=MODE_EDGE)
+
+    def test_an_edge_with_no_length_is_not_separate(self) -> None:
+        mesh = _Mesh()
+        mesh.add_edge(mesh.add_vert(0, 0, 0), mesh.add_vert(0, 0, 0))
+        data = mesh.build()
+        data["edge_select"][:] = 1
+        assert EDGES.SELECTION_IS_SEPARATE not in _mesh(data, mode_flags=MODE_EDGE)
+
+    def test_no_selected_edges_are_not_separate(self) -> None:
+        data = _make_quad().build()
+        assert EDGES.SELECTION_IS_SEPARATE not in _mesh(data, mode_flags=MODE_EDGE)
+
+    def test_one_quad_is_separate(self) -> None:
+        data = _make_quad().build()
+        data["face_select"][0] = 1
+        assert FACES.SELECTION_IS_SEPARATE_QUADS in _mesh(data, mode_flags=MODE_FACE)
+
+    def test_quads_that_share_an_edge_are_not_separate(self) -> None:
+        mesh, _ = _make_two_quads()
+        data = mesh.build()
+        data["face_select"][:] = 1
+        assert FACES.SELECTION_IS_SEPARATE_QUADS not in _mesh(data, mode_flags=MODE_FACE)
+
+    def test_quads_that_share_a_corner_are_not_separate(self) -> None:
+        data = _make_corner_quads().build()
+        data["face_select"][:] = 1
+        tokens = _mesh(data, mode_flags=MODE_FACE)
+        assert FACES.SELECTION_HAS_CONNECTED_FACES not in tokens
+        assert FACES.SELECTION_IS_SEPARATE_QUADS not in tokens
+
+    def test_one_of_two_corner_quads_is_separate(self) -> None:
+        data = _make_corner_quads().build()
+        data["face_select"][1] = 1
+        assert FACES.SELECTION_IS_SEPARATE_QUADS in _mesh(data, mode_flags=MODE_FACE)
+
+    def test_triangles_and_ngons_are_not_separate_quads(self) -> None:
+        for mesh in (_make_triangle(), _make_ngon()):
+            data = mesh.build()
+            data["face_select"][:] = 1
+            assert FACES.SELECTION_IS_SEPARATE_QUADS not in _mesh(data, mode_flags=MODE_FACE)
+
+    def test_a_quad_with_no_area_is_not_separate(self) -> None:
+        mesh = _Mesh()
+        verts = [mesh.add_vert(x, 0, 0) for x in (0, 1, 2, 3)]
+        edges = [mesh.add_edge(vert, verts[(step + 1) % 4]) for step, vert in enumerate(verts)]
+        mesh.add_face(verts, edges)
+        data = mesh.build()
+        data["face_select"][:] = 1
+        assert FACES.SELECTION_IS_SEPARATE_QUADS not in _mesh(data, mode_flags=MODE_FACE)
+
+
+class TestAnalyseEditMeshUnmarkedEdges:
+    def test_unmarked_edge_lacks_sharp_or_seam(self) -> None:
+        data = _make_quad().build()
+        data["edge_select"][0] = 1
+        assert EDGES.SELECTION_LACKS_SHARP_OR_SEAM in _mesh(data, mode_flags=MODE_EDGE)
+
+    def test_edge_with_only_one_mark_lacks_sharp_or_seam(self) -> None:
+        for mark in ("edge_seam", "edge_sharp"):
+            data = _make_quad().build()
+            data["edge_select"][0] = 1
+            data[mark][0] = 1
+            assert EDGES.SELECTION_LACKS_SHARP_OR_SEAM in _mesh(data, mode_flags=MODE_EDGE)
+
+    def test_edges_with_both_marks_do_not_lack_them(self) -> None:
+        data = _make_quad().build()
+        data["edge_select"][[0, 1]] = 1
+        data["edge_seam"][[0, 1]] = 1
+        data["edge_sharp"][[0, 1]] = 1
+        assert EDGES.SELECTION_LACKS_SHARP_OR_SEAM not in _mesh(data, mode_flags=MODE_EDGE)
+
+    def test_unselected_unmarked_edges_are_ignored(self) -> None:
+        data = _make_quad().build()
+        assert EDGES.SELECTION_LACKS_SHARP_OR_SEAM not in _mesh(data, mode_flags=MODE_EDGE)

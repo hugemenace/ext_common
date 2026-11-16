@@ -26,6 +26,7 @@ mod common;
 mod edge;
 mod face;
 mod general;
+mod separate;
 mod vertex;
 
 use self::common::{
@@ -38,6 +39,10 @@ use self::face::collect_face_mode_tokens;
 use self::general::{
     collect_edge_mark_tokens, collect_element_count_tokens, collect_vertex_overlap_tokens,
     has_dissolvable_selected_edge, has_dissolvable_selected_vertex,
+};
+use self::separate::{
+    collect_non_coincident_pair_tokens, collect_separate_edge_tokens, collect_separate_quad_tokens,
+    collect_unmarked_edge_tokens,
 };
 use self::vertex::collect_vertex_mode_tokens;
 
@@ -326,6 +331,7 @@ impl EditMeshAnalyser {
                 self.active_vert_in_vertex_group,
                 &vertex_position_map,
             ));
+            tokens.extend(collect_non_coincident_pair_tokens(vertex_positions, vertex_selection));
         }
 
         if mode_flags & MODE_EDGE != 0 {
@@ -356,6 +362,12 @@ impl EditMeshAnalyser {
                 loop_edges,
                 edge_count,
             ));
+            tokens.extend(collect_separate_edge_tokens(
+                vertex_positions,
+                edge_vertices,
+                edge_selection,
+            ));
+            tokens.extend(collect_unmarked_edge_tokens(edge_selection, edge_seam, edge_sharp));
         }
 
         if mode_flags & MODE_FACE != 0 {
@@ -371,6 +383,12 @@ impl EditMeshAnalyser {
                 face_count,
                 self.active_face_index,
                 &vertex_position_map,
+            ));
+            tokens.extend(collect_separate_quad_tokens(
+                vertex_positions,
+                face_selection,
+                loop_offsets,
+                loop_vertices,
             ));
         }
 

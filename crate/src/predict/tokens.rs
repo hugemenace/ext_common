@@ -216,6 +216,8 @@ pub const VERTICES_TARGET_IS_MANIFOLD_VERTEX: &str = "VERTICES::TARGET_IS_MANIFO
 pub const VERTICES_TARGET_IS_STANDALONE_VERTEX: &str = "VERTICES::TARGET_IS_STANDALONE_VERTEX";
 // A selected vertex has exactly two edges, which bend by no more than `DISSOLVE_ANGLE_RADIANS`.
 pub const VERTICES_SELECTION_HAS_DISSOLVABLE: &str = "VERTICES::SELECTION_HAS_DISSOLVABLE";
+// Exactly two vertices are selected, and they are not in the same position.
+pub const VERTICES_SELECTION_IS_NON_COINCIDENT_PAIR: &str = "VERTICES::SELECTION_IS_NON_COINCIDENT_PAIR";
 
 pub const EDGES_SELECTION_HAS_CONNECTED_EDGES: &str = "EDGES::SELECTION_HAS_CONNECTED_EDGES";
 // Two or more edges are selected, and their lengths are the same to 0.1 mm.
@@ -270,6 +272,10 @@ pub const EDGES_TARGET_INSIDE_EDGE_RING: &str = "EDGES::TARGET_INSIDE_EDGE_RING"
 pub const EDGES_TARGET_INSIDE_QUAD_EDGE_LOOP: &str = "EDGES::TARGET_INSIDE_QUAD_EDGE_LOOP";
 // A selected edge has two faces that meet at no more than `DISSOLVE_ANGLE_RADIANS`.
 pub const EDGES_SELECTION_HAS_DISSOLVABLE: &str = "EDGES::SELECTION_HAS_DISSOLVABLE";
+// One or more edges are selected, each has a length, and no two of them share a vertex.
+pub const EDGES_SELECTION_IS_SEPARATE: &str = "EDGES::SELECTION_IS_SEPARATE";
+// A selected edge is not marked sharp, or is not marked as a seam.
+pub const EDGES_SELECTION_LACKS_SHARP_OR_SEAM: &str = "EDGES::SELECTION_LACKS_SHARP_OR_SEAM";
 
 pub const FACES_SELECTION_HAS_CONNECTED_FACES: &str = "FACES::SELECTION_HAS_CONNECTED_FACES";
 // The active face's island is not the whole mesh.
@@ -282,6 +288,8 @@ pub const FACES_SELECTION_HAS_NGONS: &str = "FACES::SELECTION_HAS_NGONS";
 pub const FACES_SELECTION_IS_TRIANGLES: &str = "FACES::SELECTION_IS_TRIANGLES";
 pub const FACES_SELECTION_IS_QUADS: &str = "FACES::SELECTION_IS_QUADS";
 pub const FACES_SELECTION_IS_NGONS: &str = "FACES::SELECTION_IS_NGONS";
+// One or more faces are selected, each is a quad with an area, and no two of them share a vertex.
+pub const FACES_SELECTION_IS_SEPARATE_QUADS: &str = "FACES::SELECTION_IS_SEPARATE_QUADS";
 pub const FACES_TARGET_IS_TRIANGLE: &str = "FACES::TARGET_IS_TRIANGLE";
 pub const FACES_TARGET_IS_QUAD: &str = "FACES::TARGET_IS_QUAD";
 pub const FACES_TARGET_IS_NGON: &str = "FACES::TARGET_IS_NGON";

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.18.0 — 2026-11-16
+
+### Features
+
+- Add the prediction analysers in a shared native crate
+- Add the prediction engine for predict menus
+- Add the mesh shape analyser
+- Add the mesh intersection analyser
+- Add edit mesh tokens for selections a tool can set lengths on
+- Share reading the edit mesh into its analyser
+- Draw the native module's state in the preferences
+- Add a check for weighted normal modifiers
+
 ## 1.17.0 — 2026-11-11
 
 ### Features

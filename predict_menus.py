@@ -267,8 +267,8 @@ class PredictMenuBase(SimpleMenuBase):
         draw_prediction_operator(layout, prediction)
 
 
-# The predictions are drawn in a box, in columns of at most `MAX_COLUMN_SIZE`, for a layout inside another
-# menu, such as a pie slot. Unlike `PredictMenuBase`, this runs the predictions even if they are turned off.
+# The predictions are drawn in a box, in columns of at most
+# `MAX_COLUMN_SIZE`, for a layout inside another menu, such as a pie slot.
 def draw_predictions_into(
     layout: UILayout,
     context: Context,
@@ -277,6 +277,11 @@ def draw_predictions_into(
     settings: PredictionSettings,
     limit: int | None = None,
 ) -> None:
+    if not settings.enabled:
+        layout.box().label(text="Predictions Off", icon="INFO")
+
+        return
+
     prediction_run = predict_engine.run(context, predictors, settings, referenced_families(groups))
 
     if prediction_run.skipped:

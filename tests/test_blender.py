@@ -340,6 +340,10 @@ groups = predict_menus.mode_groups(predict_menu.COMMON_PROBE_MT_predict.groups, 
 settings = predict_menu.SETTINGS["settings"]
 predict_menus.draw_predictions_into(Layout(items), bpy.context, predict_menu.PREDICTORS, groups, settings)
 print("INLINE", json.dumps(items))
+items = []
+off = PredictionSettings(enabled=False)
+predict_menus.draw_predictions_into(Layout(items), bpy.context, predict_menu.PREDICTORS, groups, off)
+print("INLINE_OFF", json.dumps(items))
 predict_menu.FAILING["failing"] = True
 predict_engine.reset()
 draw("FAILED")
@@ -380,6 +384,8 @@ bpy.ops.object.mode_set(mode="OBJECT")
     assert json.loads(lines["INLINE"]) == [
         ["box", [["row", [["column", [["operator", hello, "Selected", "EXEC_DEFAULT", {}]]]]]]],
     ]
+    assert json.loads(lines["INLINE_OFF"]) == [["box", [["label", "Predictions Off"]]]]
+
     # Only Windows has a console window, and the tests run on Linux, so there is no button to open it.
     assert drawn["FAILED"] == [pinned, ["separator"], ["label", "Predictions Failed"], *collapsed, *footer]
     assert lines["OBJECT_COUNT"] == "3 3"

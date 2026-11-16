@@ -34,7 +34,7 @@ ext_common/
 ├── polling.py            the ctx_* checks, poll_with_message, the named bundles of checks, the context's objects,
 │                         and the mode and select modes
 ├── keymaps.py            the binding table, its registration, the preference rows, and bindings a preference switches
-├── ui.py                 the preference tabs, the About tab and its usage stats setting, the notices, menu titles and the sidebar tab
+├── ui.py                 the preference tabs, the About tab and its usage stats setting, the notices, the native module's state, menu titles and the sidebar tab
 ├── usage_stats.py        the usage stats: the preferences mixin, counting operators and menus, the sends
 ├── usage_state.py        the usage stats file shared by Blender sessions, the beacons, and sending them
 ├── planes.py             Plane from a matrix, the view, an element or three points; projection and rays

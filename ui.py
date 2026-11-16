@@ -19,11 +19,14 @@
 
 import tomllib
 
+from pathlib import Path
+from types import ModuleType
 from typing import Any, NamedTuple
 from bpy.props import EnumProperty
 from collections.abc import Callable, Sequence
 from bpy.types import Context, UILayout, AddonPreferences
 
+from .native import binary_path
 from .host import Host, Icon, log, root
 from . import keymaps, bootstrap, usage_stats
 
@@ -33,6 +36,9 @@ MANIFEST_NAME = "blender_manifest.toml"
 
 RESTART_MESSAGE = "A new version was installed. Restart Blender to finish loading it."
 RELOAD_MESSAGE = "Some settings take effect once scripts are reloaded or Blender restarts."
+
+NATIVE_LOADED = "Native module loaded — v{version}"
+NATIVE_MISSING = "{name}'s native module failed to load — {unavailable} until it does."
 
 # The manifest names a license by its SPDX identifier.
 SPDX_PREFIX = "SPDX:"
@@ -187,6 +193,33 @@ def draw_about(layout: UILayout, host: Host) -> None:
 
     for line in credits(manifest):
         footer.label(text=line)
+
+
+# Draws whether the add-on's native group loaded its binary, and if not, the binary it expected, so
+# a user can report what is missing. `unavailable` ends the message, such as "predictions are
+# disabled". The native group must export `NATIVE_AVAILABLE`, and its binary a `version()` function.
+def draw_native_state(layout: UILayout, host: Host, native: ModuleType, unavailable: str) -> None:
+    if native.NATIVE_AVAILABLE:
+        layout.label(text=NATIVE_LOADED.format(version=native.version()), icon="CHECKMARK")
+        layout.separator()
+
+        return
+
+    column = layout.box().column(align=True)
+    row = column.row()
+    row.alert = True
+    row.label(text=NATIVE_MISSING.format(name=host.name, unavailable=unavailable), icon="ERROR")
+
+    # A native group is a package loaded from a file, so it always has a `__file__`.
+    assert native.__file__ is not None
+
+    # If Blender extensions do not support this platform, there is no binary path to show.
+    try:
+        column.label(text=f"Expected: {binary_path(Path(native.__file__).parent)}")
+    except ImportError as error:
+        column.label(text=str(error))
+
+    layout.separator()
 
 
 def draw_usage_stats(layout: UILayout, preferences: AddonPreferences) -> None:

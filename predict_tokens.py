@@ -339,3 +339,8 @@ class SHAPE(TokenBase):
     OPEN_SURFACE = token("SHAPE", "OPEN_SURFACE")
     RECTANGLE = token("SHAPE", "RECTANGLE")
     HAS_OVERLAPPING_VERTICES = token("SHAPE", "HAS_OVERLAPPING_VERTICES")
+
+
+# Whether the selected meshes in object mode meet the active mesh, from `MeshIntersectionAnalyser`.
+class INTERSECTION(TokenBase):
+    WITH_ACTIVE = token("INTERSECTION", "WITH_ACTIVE")

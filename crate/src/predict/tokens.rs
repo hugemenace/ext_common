@@ -392,3 +392,7 @@ pub const SHAPE_OPEN_SURFACE: &str = "SHAPE::OPEN_SURFACE";
 pub const SHAPE_HAS_OVERLAPPING_VERTICES: &str = "SHAPE::HAS_OVERLAPPING_VERTICES";
 // Every selected mesh is one four-cornered face, whose sides meet at right angles.
 pub const SHAPE_RECTANGLE: &str = "SHAPE::RECTANGLE";
+
+// Two or more meshes are selected, and every selected mesh but the active one meets
+// the active mesh: their surfaces cross or touch, or one is inside the other.
+pub const INTERSECTION_WITH_ACTIVE: &str = "INTERSECTION::WITH_ACTIVE";

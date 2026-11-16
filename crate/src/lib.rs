@@ -33,6 +33,7 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<predict::lattice_analysis::EditLatticeAnalyser>()?;
     module.add_class::<predict::uv_analysis::EditUvAnalyser>()?;
     module.add_class::<predict::shape_analysis::MeshShapeAnalyser>()?;
+    module.add_class::<predict::intersection_analysis::MeshIntersectionAnalyser>()?;
 
     Ok(())
 }

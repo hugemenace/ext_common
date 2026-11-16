@@ -42,6 +42,7 @@ EditLatticeAnalyser = _native.EditLatticeAnalyser
 EditUvAnalyser = _native.EditUvAnalyser
 PoseArmatureAnalyser = _native.PoseArmatureAnalyser
 MeshShapeAnalyser = _native.MeshShapeAnalyser
+MeshIntersectionAnalyser = _native.MeshIntersectionAnalyser
 strip_common_affixes = _native.strip_common_affixes
 levenshtein_distance = _native.levenshtein_distance
 
@@ -58,6 +59,7 @@ LATTICE = predict_tokens.LATTICE
 UV = predict_tokens.UV
 BONES = predict_tokens.BONES
 SHAPE = predict_tokens.SHAPE
+INTERSECTION = predict_tokens.INTERSECTION
 
 MODE_VERT = 1
 MODE_EDGE = 2

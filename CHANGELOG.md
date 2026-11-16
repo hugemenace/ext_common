@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.1 — 2026-11-16
+
+### Bug Fixes
+
+- Only show the open system console button for failed predictions on Windows
+- Predict select mirror for objects with left and right suffixes, and only when the mirrored object exists
+- Show predictions off in an inline predictions list while predictions are turned off
+
 ## 1.18.0 — 2026-11-16
 
 ### Features

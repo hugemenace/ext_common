@@ -193,6 +193,14 @@ def test_mode_checks_are_false_without_tool_settings() -> None:
     assert polling.get_uv_select_mode(context) is None
 
 
+def test_outside_sculpt_mode_fails_only_in_sculpt_mode(messages: list[str]) -> None:
+    for mode in ("OBJECT", "EDIT_MESH", "PAINT_WEIGHT"):
+        assert polling.poll_with_message(OPERATOR, make_context(mode=mode), *polling.OUTSIDE_SCULPT_MODE), mode
+
+    assert not polling.poll_with_message(OPERATOR, make_context(mode="SCULPT"), *polling.OUTSIDE_SCULPT_MODE)
+    assert messages == ["Not available in sculpt mode"]
+
+
 def test_get_mode_tells_uv_editing_from_edit_mesh() -> None:
     uv_editor = SimpleNamespace(type="IMAGE_EDITOR", mode="UV")
     image_editor = SimpleNamespace(type="IMAGE_EDITOR", mode="VIEW")

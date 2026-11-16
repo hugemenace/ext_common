@@ -145,6 +145,10 @@ def ctx_is_edit_armature_or_pose_mode(context: Context) -> bool:
     return ctx_is_edit_armature_mode(context) or ctx_is_pose_mode(context)
 
 
+def ctx_is_outside_sculpt_mode(context: Context) -> bool:
+    return context.mode != "SCULPT"
+
+
 def ctx_is_view_3d(context: Context) -> bool:
     return context.area is not None and context.area.type == "VIEW_3D" and context.region is not None
 
@@ -361,6 +365,8 @@ IN_EDIT_LATTICE_MODE: tuple[Check, ...] = ((ctx_is_edit_lattice_mode, "Only avai
 IN_EDIT_UV_MODE: tuple[Check, ...] = ((ctx_is_edit_uv_mode, "Only available while editing UVs"),)
 
 IN_POSE_MODE: tuple[Check, ...] = ((ctx_is_pose_mode, "Only available in pose mode"),)
+
+OUTSIDE_SCULPT_MODE: tuple[Check, ...] = ((ctx_is_outside_sculpt_mode, "Not available in sculpt mode"),)
 
 ACTIVE_EDIT_MESH: tuple[Check, ...] = (
     *IN_EDIT_MESH_MODE,

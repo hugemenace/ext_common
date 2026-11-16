@@ -50,6 +50,11 @@ ext_common/
 │                         clearing edge marks
 ├── caches.py             ObjectCache, a value built from an object's geometry, dropped when the geometry changes
 ├── predict_tokens.py     token names and their families, and the GLOBAL tokens for the mode and how predictions ran
+├── predict_tables.py     operator table entries, version patches, and matching and sorting entries against tokens
+├── predict_files.py      custom prediction files: writing and verifying them, and merging them into a table
+├── predict_cache.py      each mode's tokens from each predictor, marked stale by depsgraph updates
+├── predict_engine.py     PredictorBase, PredictionSettings, and running a mode's predictors within its limits
+├── predict_menus.py      SimpleMenuBase, PredictMenuBase, and predictions drawn inside another layout
 ├── predict_analysers.py  the analysers' stubs, which each add-on's native group imports
 ├── crate/                the Rust library crate the add-ons' native modules share: the prediction analysers and their
 │                         tokens, and Blender's quad loop step
@@ -97,7 +102,7 @@ ext_common/
 
 ## Testing
 
-- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators`, `polling`, `caches`, `profiling` and `usage_state`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
+- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators`, `polling`, `caches`, `profiling`, `usage_state`, and every `predict_` module but `predict_menus`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
   - A class that Blender registers, or a mixin for one, can't name those types in its class annotations, even with `from __future__ import annotations`. Blender resolves the annotations while registering, and prints a traceback for a name it can't find. Declare such an attribute's type in an `if TYPE_CHECKING:` block in the class, as `ModalProgress` does.
 - **The Blender tests** in `test_blender.py` cover the rest.
   - `run_probe` zips `tests/addon/` with this repository's modules as its `common/`, installs it into a throwaway profile, enables it, and runs a script in the background.
@@ -134,6 +139,15 @@ ext_common/
   - **The file:** `usage_stats.json` in the add-on's `extension_path_user` folder holds the version last reported and the counts, or `usage_stats_staging.json` for a build that sends to staging. A prerelease has the same version as its stable release, so the separate file keeps a version reported to staging from stopping production's update beacon. Blender removes the folder when the extension is uninstalled, so a reinstall is a fresh install, and keeps it through an update. Every change is a locked read and write of the file, so two Blender sessions merge their counts.
   - **Sends:** at startup and then hourly, on another thread. An install beacon is sent until one is accepted for the running version. Counts are taken out of the file for a send. They are put back if the send fails, and dropped if the service rejects them with 400, 413 or 415. Any other status is a failed send, because Cloudflare, in front of the service, can answer another 4xx, such as 403 or 429, to a beacon the service would accept. A redirect is not followed, and counts as a failed send, because a sign-in page in front of the service would answer 200. Nothing is sent when Blender quits, so the next session sends the counts a session left. At startup, saved counts older than 24 hours, or from an earlier version, are dropped.
   - **The store:** `PreferenceStore` copies properties a class inherits from a mixin onto the class with its chained callback, so a change to the setting is saved straight away. Blender uses the class's own declaration in place of the mixin's.
+- **Predictions.** A predict menu predicts which of its operators fit the context, from tokens such as `OBJECTS::TARGET_HAS_PARENT`.
+  - **Tokens and analysers:** each token family is a class in `predict_tokens`, and every token but `GLOBAL`'s is also a constant in `crate/src/predict/tokens.rs`, produced by an analyser in `crate`. Each analyser reads one mode's data. `register` adds the analysers to an add-on's native module, so its predictors call them through that module. A new token goes in both files, and `tests/test_predict_tokens.py` checks that they agree.
+  - **Predictors:** a mode's predictors read its data and store tokens. A predictor that sets `families` only runs for a menu whose entries match a token of one of those families. `predict_engine` adds the `GLOBAL` tokens for the mode, the select mode and how the predictions ran.
+  - **Groups:** a menu's `groups` are operator tables, each a dict of modes, operator sets and variants. An entry is predicted if any item of its `match_tokens` matches: a token, or a group of tokens that must all be present. Predictions are sorted by `score`.
+  - **The cache:** each predictor's tokens are kept for each mode until a depsgraph update to the mode's data marks them stale. A UV selection without sync does not reach the depsgraph, so UV tokens are also stale once the last registered operator changes. The add-on calls `predict_cache.register` and `unregister` to add and remove the handler.
+  - **Heavy scenes:** above a mode's element limit, the predictions are skipped. With automatic limits on, a mode only gets a limit once a run takes longer than `max_time`. `predict_engine.reset` clears the limits and the cache.
+  - **Settings:** the add-on builds a `PredictionSettings` from its preferences in its menu's `_settings`, so `common` reads no preferences of its own.
+  - **Submenus:** each mode's submenus are linked below the predictions, or drawn inline if `collapse_submenus` is off or the predictions were skipped. A submenu drawn inline uses its `draw` function if it has one, so an add-on can draw its own items, or else its `items`. The menu only draws a separator below something, so it never starts with one.
+  - **Custom files:** `predict_files` writes a table as JSON, and merges the files listed in the preferences file into a copy of it. The add-on passes in the paths, and `Renames` for idnames and tokens an earlier version wrote.
 - **The reload flag.** `ui.require_reload` is the update callback for a setting that only takes effect on register. It sets `bootstrap`'s reload flag, and the next `bootstrap.register` clears it, which covers Reload Scripts. Neither flag is a preference property.
 - **Preferences.** The `preferences` group registers the class through `PreferenceStore`. The store wraps every property's update callback, restores saved values without firing them, and saves after each change. It skips `SKIP_SAVE` properties.
 - **Keymaps.**

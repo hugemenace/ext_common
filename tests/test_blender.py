@@ -239,6 +239,146 @@ print("DESELECTED", bpy.ops.wm.common_probe_say_hello.poll())
     assert lines["DESELECTED"] == "False"
 
 
+# Blender's menus cannot be created from Python, so the probe's predict menu is copied into a plain class and drawn
+# into a layout that records each item. Selecting the cube updates the depsgraph, which marks the tokens stale.
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_the_predict_menu_draws_what_the_context_predicts(tmp_path: Path, variable: str) -> None:
+    script = f"""
+import json
+
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import predict_engine, predict_menus
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common.predict_engine import PredictionSettings
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.operators import predict_menu
+
+
+class Properties:
+    def __init__(self, values):
+        self.__dict__["values"] = values
+
+    def __setattr__(self, name, value):
+        self.values[name] = value
+
+
+class Layout:
+    def __init__(self, items):
+        self.items = items
+        self.operator_context = None
+
+    def operator(self, idname, text="", icon="NONE"):
+        values = {{}}
+        self.items.append(["operator", idname, text, self.operator_context, values])
+
+        return Properties(values)
+
+    def menu(self, idname, text="", icon="NONE"):
+        self.items.append(["menu", idname, text])
+
+    def label(self, text="", icon="NONE"):
+        self.items.append(["label", text])
+
+    def separator(self):
+        self.items.append(["separator"])
+
+    def nested(self, kind):
+        items = []
+        self.items.append([kind, items])
+
+        return Layout(items)
+
+    def box(self):
+        return self.nested("box")
+
+    def row(self):
+        return self.nested("row")
+
+    def column(self):
+        return self.nested("column")
+
+
+def plain(cls):
+    members = {{}}
+
+    for klass in reversed(cls.__mro__):
+        if klass.__module__.startswith("bl_ext."):
+            members.update({{name: value for name, value in vars(klass).items() if not name.startswith("__")}})
+
+    return type(cls.__name__, (), members)()
+
+
+menu = plain(predict_menu.COMMON_PROBE_MT_predict)
+
+
+def draw(label):
+    items = []
+    menu.layout = Layout(items)
+    menu.draw(bpy.context)
+    print(label, json.dumps(items))
+
+
+def runs(label):
+    print(label, json.dumps(predict_menu.RUNS))
+
+
+bpy.ops.object.select_all(action="DESELECT")
+bpy.context.view_layer.update()
+draw("NOTHING")
+draw("AGAIN")
+runs("RUNS_BEFORE")
+bpy.context.view_layer.objects.active.select_set(True)
+bpy.context.view_layer.update()
+draw("SELECTED")
+runs("RUNS_AFTER")
+predict_menu.SETTINGS["settings"] = PredictionSettings(automatic_limits=False, limits={{"OBJECT": 0}})
+draw("SKIPPED")
+predict_menu.SETTINGS["settings"] = PredictionSettings(enabled=False, collapse_submenus=False, show_pinned_items=False)
+draw("OFF")
+predict_menu.SETTINGS["settings"] = PredictionSettings(automatic_limits=False)
+items = []
+groups = predict_menus.mode_groups(predict_menu.COMMON_PROBE_MT_predict.groups, "OBJECT")
+settings = predict_menu.SETTINGS["settings"]
+predict_menus.draw_predictions_into(Layout(items), bpy.context, predict_menu.PREDICTORS, groups, settings)
+print("INLINE", json.dumps(items))
+print("OBJECT_COUNT", predict_engine.element_count(bpy.context, "OBJECT"), len(bpy.context.view_layer.objects))
+bpy.ops.object.mode_set(mode="EDIT")
+print("EDIT_COUNT", predict_engine.element_count(bpy.context, "EDIT_MESH"))
+draw("EDIT")
+bpy.ops.object.mode_set(mode="OBJECT")
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    lines = {line.split(" ", 1)[0]: line.split(" ", 1)[1] for line in completed.stdout.splitlines() if " " in line}
+    drawn = {label: json.loads(lines[label]) for label in ("NOTHING", "AGAIN", "SELECTED", "SKIPPED", "OFF", "EDIT")}
+    hello = "wm.common_probe_say_hello"
+    pinned = ["operator", hello, "Pinned", "EXEC_DEFAULT", {}]
+    footer = [["separator"], ["menu", "COMMON_PROBE_MT_main", "Footer..."]]
+    collapsed = [
+        ["separator"], ["menu", "COMMON_PROBE_MT_main", "Probe..."], ["menu", "COMMON_PROBE_MT_main", "Drawn..."],
+    ]
+
+    assert drawn["NOTHING"] == drawn["AGAIN"] == [
+        pinned, ["separator"], ["separator"], ["operator", hello, "Hello Nothing", "EXEC_DEFAULT", {}], *collapsed,
+        *footer,
+    ]
+    assert json.loads(lines["RUNS_BEFORE"]) == ["OBJECT"]
+    assert drawn["SELECTED"] == [
+        pinned, ["separator"], ["separator"], ["operator", hello, "Selected", "EXEC_DEFAULT", {}], ["separator"],
+        ["menu", "COMMON_PROBE_MT_main", "Main Menu"], *collapsed, *footer,
+    ]
+    assert json.loads(lines["RUNS_AFTER"]) == ["OBJECT", "OBJECT"]
+    assert drawn["SKIPPED"] == [
+        pinned, ["separator"], ["label", "Predictions Skipped"], ["separator"], ["separator"],
+        ["operator", hello, "Hello Skipped", "EXEC_DEFAULT", {}], ["separator"], pinned, ["label", "Drawn"], *footer,
+    ]
+    assert drawn["OFF"] == [pinned, ["label", "Drawn"], *footer]
+    assert json.loads(lines["INLINE"]) == [
+        ["box", [["row", [["column", [["operator", hello, "Selected", "EXEC_DEFAULT", {}]]]]]]],
+    ]
+    assert lines["OBJECT_COUNT"] == "3 3"
+    assert lines["EDIT_COUNT"] == "12"
+    assert drawn["EDIT"] == [["operator", hello, "Hello Cube", "EXEC_DEFAULT", {}], *footer]
+
+
 # Blender filters the `type` values when the operator's properties are set, so each value is
 # set on the properties the operator last ran with, in every select mode the tables have.
 @needs_blender

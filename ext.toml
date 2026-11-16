@@ -2,3 +2,5 @@ name = "Extension Common"
 tagline = "Shared runtime code for Huge Menace's Blender extensions"
 year = 2026
 blender_tests = true
+library_crates = ["crate"]
+test_crates = ["test_module"]

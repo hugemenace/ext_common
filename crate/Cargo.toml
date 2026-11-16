@@ -1,0 +1,19 @@
+[package]
+name = "extension-common"
+# A native module depends on this crate by path, and its Cargo.lock records this version. So the version never
+# changes, to save every native module from updating its Cargo.lock for each release of this repository.
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "common"
+
+[dependencies.pyo3]
+version = "0.23"
+features = ["abi3-py311"]
+
+[dependencies.numpy]
+version = "0.23"
+
+[dependencies.rayon]
+version = "1"

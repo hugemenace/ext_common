@@ -1,0 +1,32 @@
+[package]
+name = "extension-common-test-module"
+# Like `crate`, this crate keeps one version, because it is never released.
+version = "0.1.0"
+edition = "2024"
+
+# The analysers are only built into an add-on's native module, so this module holds them for this repository's tests.
+[lib]
+name = "_native"
+# `rlib` is built beside `cdylib` so that `cargo test` can link its test harness against the crate.
+crate-type = ["cdylib", "rlib"]
+
+# If `extension-module` is on, the test harness cannot link against Python. So the module is
+# built with the default features, and the tests run with `cargo test --no-default-features`.
+[features]
+default = ["extension-module"]
+extension-module = ["pyo3/extension-module"]
+
+[dependencies.pyo3]
+version = "0.23"
+features = ["abi3-py311", "generate-import-lib"]
+
+[dependencies.common]
+package = "extension-common"
+path = "../crate"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+opt-level = 3

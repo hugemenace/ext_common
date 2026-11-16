@@ -49,6 +49,11 @@ ext_common/
 │                         linked groups of elements, temporary evaluated meshes, UV maps, edit-mode selections,
 │                         clearing edge marks
 ├── caches.py             ObjectCache, a value built from an object's geometry, dropped when the geometry changes
+├── predict_tokens.py     token names and their families, and the GLOBAL tokens for the mode and how predictions ran
+├── predict_analysers.py  the analysers' stubs, which each add-on's native group imports
+├── crate/                the Rust library crate the add-ons' native modules share: the prediction analysers and their
+│                         tokens, and Blender's quad loop step
+├── test_module/          a native module holding only the analysers, built for this repository's tests
 ├── edges.py              edge marks and face angles, an edge's other vertex, groups of selected edges, closed loops
 ├── uv_selection.py       the active UV layer, and the UV selection read and written in edit mode, with or without sync,
 │                         across Blender versions
@@ -106,6 +111,8 @@ ext_common/
   - a binding;
   - a tab;
   - an operator.
+- **Rust** runs through `check.py`'s `rust` check, which covers `crate` and `test_module`.
+- **The analysers** are tested in `tests/test_analyse_<mode>.py` and `tests/test_helper_functions.py`, through `test_module`, a native module whose `#[pymodule]` only calls `common::register`. Build it first with `build_native.py`. `tests/test_predict_analysers.py` checks that the stubs in `predict_analysers.py` declare exactly what `register` adds, with each parameter in order.
 - **Drawing can't be tested headlessly.** Blender has no layout or GPU drawing in the background. After changing a popup, a notice, a preference tab or `drawing`, check it by hand in a running Blender, with the probe or an add-on that uses it installed.
 - `tests/` is a package, so tests import the modules relatively (`from .. import registration`).
 

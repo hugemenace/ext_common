@@ -79,7 +79,7 @@ _RESERVED_ATTRIBUTES = frozenset({
     "bevel_weight_vert",
 })
 
-_SUFFIX_PATTERN = re.compile(r"^(.*)\.(\d+)$")
+_SUFFIX_PATTERN = re.compile(r"^(?P<root>.*)\.\d+$")
 
 
 def domain_for_rna(rna: str) -> Optional[Domain]:
@@ -123,7 +123,7 @@ def _unique_attribute_name(mesh: Mesh, base: str) -> str:
         return base
 
     match = _SUFFIX_PATTERN.match(base)
-    root = match.group(1) if match else base
+    root = match.group("root") if match else base
     index = 1
 
     while f"{root}.{index:03d}" in existing:

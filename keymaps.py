@@ -19,6 +19,7 @@
 
 import bpy
 
+from types import MappingProxyType
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, TypedDict
 from bpy.types import KeyConfig, KeyMap, KeyMapItem, UILayout
@@ -61,8 +62,8 @@ class Binding(NamedTuple):
     keymap: str
     key: Key
     value: Value = "PRESS"
-    modifiers: Modifiers = {}
-    properties: Mapping[str, Any] = {}
+    modifiers: Modifiers | None = None
+    properties: Mapping[str, Any] = MappingProxyType({})
     # A binding that a preference switches on and off has a check here.
     # `refresh` runs the check again after the preference changes.
     active: Callable[[], bool] | None = None
@@ -87,7 +88,7 @@ def register(bindings: Sequence[Binding]) -> None:
             log(f"Blender has no {binding.keymap} keymap for {binding.label}")
             continue
 
-        keymap_item = keymap.keymap_items.new(binding.idname, binding.key, binding.value, **binding.modifiers)
+        keymap_item = keymap.keymap_items.new(binding.idname, binding.key, binding.value, **(binding.modifiers or {}))
 
         for name, value in binding.properties.items():
             setattr(keymap_item.properties, name, value)

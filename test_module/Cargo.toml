@@ -3,6 +3,8 @@ name = "extension-common-test-module"
 # Like `crate`, this crate keeps one version, because it is never released.
 version = "0.1.0"
 edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
 
 # The analysers are only built into an extension's native module, so this module holds them for this repository's tests.
 [lib]

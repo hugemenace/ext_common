@@ -180,7 +180,8 @@ def send(url: str, beacon: dict[str, Any], timeout: float = SEND_TIMEOUT) -> Out
     try:
         request = urllib.request.Request(url, data=body, headers=headers, method="POST")
 
-        with _OPENER.open(request, timeout=timeout) as response:
+        # Building an opener loads the system's certificates, so it is built here, on the thread that sends the beacon.
+        with urllib.request.build_opener(_NoRedirect).open(request, timeout=timeout) as response:
             status: int = response.status
     except urllib.error.HTTPError as error:
         status = error.code
@@ -219,6 +220,3 @@ def _is_count(value: Any) -> bool:
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args: Any, **kwargs: Any) -> None:
         return None
-
-
-_OPENER = urllib.request.build_opener(_NoRedirect)

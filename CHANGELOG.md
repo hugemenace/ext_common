@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.21.0 — 2026-11-17
+
+### Features
+
+- Add a decorator that reports an operator's unexpected error and cancels it
+- Type each analyser stub's arrays with their dtype
+- Add poll checks that ask the user to restart Blender if the native module did not load
+- Add a shared operator that opens an extension's menu or pie menu
+- Add helpers for shortcut letters and modifier key tooltips
+- Add a check for Blender's Smooth by Angle modifier
+
+### Bug Fixes
+
+- Unregister a group's modules when one of them fails to register
+- Give an extension enabled for one session its preferences
+- Cancel the menu operator with a message if the menu does not exist
+
+### Performance
+
+- Speed up add-on start-up by finding module imports without parsing
+- Load each module once when an add-on is enabled
+- Find the extension's operators for usage stats without scanning every Blender type
+- Load the certificates for usage stats only when sending them
+- Skip reloading the shared modules when an extension is first loaded
+
 ## 1.20.0 — 2026-11-17
 
 ### Features

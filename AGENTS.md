@@ -33,8 +33,10 @@ ext_common/
 ├── preferences.py        get_preferences(kind); the Toggle, Limit, Amount and Choice records a setting is described by,
 │                         and the properties built from them
 ├── preference_store.py   saves preferences to <id>_preferences.json and restores them
-├── polling.py            the ctx_* checks, poll_with_message, the named bundles of checks, the context's objects,
-│                         and the mode and select modes
+├── polling.py            the ctx_* checks, poll_with_message, the named bundles of checks, native_checks, the
+│                         context's objects, and the mode and select modes
+├── menus.py              CallMenuBase, the operator that opens an extension's menu or pie menu and counts the menu
+├── shortcuts.py          tooltips that list what Ctrl, Alt and Shift change, and shortcut letters for labels
 ├── keymaps.py            the binding table, its registration, the preference rows, and bindings a preference switches
 ├── ui.py                 the preference tabs, sections of settings, the About tab and its usage stats setting, the notices,
 │                         the native module's state, menu titles and the sidebar tab

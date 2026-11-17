@@ -35,7 +35,8 @@ ext_common/
 ├── preference_store.py   saves preferences to <id>_preferences.json and restores them
 ├── polling.py            the ctx_* checks, poll_with_message, the named bundles of checks, native_checks, the
 │                         context's objects, and the mode and select modes
-├── menus.py              CallMenuBase, the operator that opens an extension's menu or pie menu and counts the menu
+├── menus.py              CallMenuBase, the operator that opens an extension's menu or pie menu and counts the menu,
+│                         or cancels with a message for a name that is not a menu
 ├── shortcuts.py          tooltips that list what Ctrl, Alt and Shift change, and shortcut letters for labels
 ├── keymaps.py            the binding table, its registration, the preference rows, and bindings a preference switches
 ├── ui.py                 the preference tabs, sections of settings, the About tab and its usage stats setting, the notices,

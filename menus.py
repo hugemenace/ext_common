@@ -19,7 +19,7 @@
 
 import bpy
 
-from bpy.types import Context
+from bpy.types import Menu, Context
 
 from . import usage_stats
 from .operators import OperatorResult
@@ -37,7 +37,16 @@ class CallMenuBase(bpy.types.Operator):
     # leaves `pie` unset, so `pie` is not remembered, to stop the menu opening as a pie after a pie binding has run.
     pie: bpy.props.BoolProperty(name="Pie Menu", options={"SKIP_SAVE"})
 
+    # A keymap item can keep the name of a menu that is no longer registered, and `wm.call_menu` raises for
+    # a name that is not a menu. So the name is checked first, and the operator cancels with a message.
     def execute(self, context: Context) -> OperatorResult:
+        menu = getattr(bpy.types, self.name, None) if self.name else None
+
+        if not isinstance(menu, type) or not issubclass(menu, Menu):
+            self.report({"ERROR"}, f"There is no menu named '{self.name}'")
+
+            return {"CANCELLED"}
+
         if self.pie:
             bpy.ops.wm.call_menu_pie(name=self.name)
         else:

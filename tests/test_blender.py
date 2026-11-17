@@ -2164,7 +2164,7 @@ usage_stats._send = lambda url, beacon, done: done(usage_state.send(url, beacon)
 
 # Background Blender crashes if it opens a menu, so the menu operators are recorded instead of called.
 OPENED = []
-menus.bpy = types.SimpleNamespace(ops=types.SimpleNamespace(wm=types.SimpleNamespace(
+menus.bpy = types.SimpleNamespace(types=bpy.types, ops=types.SimpleNamespace(wm=types.SimpleNamespace(
     call_menu=lambda name: OPENED.append(("menu", name)), call_menu_pie=lambda name: OPENED.append(("pie", name)),
 )))
 
@@ -2195,7 +2195,12 @@ bpy.ops.wm.common_probe_count_derived()
 bpy.ops.wm.common_probe_cancel()
 bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_main")
 bpy.ops.wm.common_probe_call_menu(name="VIEW3D_MT_add")
-bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_missing")
+
+try:
+    bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_missing")
+except RuntimeError as error:
+    print("MISSING", str(error).strip())
+
 bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_main", pie=True)
 bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_main")
 
@@ -2218,6 +2223,7 @@ print("OPENED", OPENED[-2:])
         "wm.common_probe_invoke": 1,
     }
     assert "UNREGISTERED WRAPPED False" in completed.stdout
+    assert "MISSING Error: There is no menu named 'COMMON_PROBE_MT_missing'" in completed.stdout
     assert "OPENED [('pie', 'COMMON_PROBE_MT_main'), ('menu', 'COMMON_PROBE_MT_main')]" in completed.stdout
     assert f"COUNTS {json.dumps(expected, sort_keys=True)}" in completed.stdout
 

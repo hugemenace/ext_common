@@ -263,6 +263,23 @@ def test_a_failing_group_unwinds_the_groups_before_it(
     ]
 
 
+def test_a_failing_module_unwinds_the_modules_before_it(
+    tmp_path: Path, addon: Path, events: list[tuple[str, str]]
+) -> None:
+    write_package(tmp_path, {
+        "modules_failing/__init__.py": "",
+        "modules_failing/alpha.py": REGISTERABLE.format(name="alpha"),
+        "modules_failing/bravo.py": REGISTERABLE.format(name="bravo"),
+        "modules_failing/charlie.py": "def register() -> None:\n    raise RuntimeError('broken')\n",
+    })
+    registerables = registration.discover_registerables([str(tmp_path / "modules_failing")], "modules_failing")
+
+    with pytest.raises(RuntimeError, match="broken"):
+        registration.register_registerables(registerables)
+
+    assert events == [("register", "alpha"), ("register", "bravo"), ("unregister", "bravo"), ("unregister", "alpha")]
+
+
 def test_unregistering_carries_on_past_a_failing_group(
     tmp_path: Path, addon: Path, events: list[tuple[str, str]], capsys: pytest.CaptureFixture[str]
 ) -> None:

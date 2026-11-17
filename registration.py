@@ -120,12 +120,23 @@ def reload_package(package_name: str) -> None:
         importlib.reload(module)
 
 
+# The group cannot work with only some of its modules registered, so if one fails,
+# the modules registered before it are unregistered and the error is raised again.
 def register_registerables(registerables: Sequence[ModuleType]) -> None:
+    registered: list[ModuleType] = []
+
     for registerable in registerables:
         if not hasattr(registerable, "register"):
             continue
 
-        registerable.register()
+        try:
+            registerable.register()
+        except Exception:
+            unregister_registerables(registered)
+
+            raise
+
+        registered.append(registerable)
         _log_registerable("Registered", registerable)
 
 

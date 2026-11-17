@@ -19,7 +19,7 @@
 
 import bpy
 
-from ...common import usage_stats
+from ...common.menus import CallMenuBase
 from ...common.operators import OperatorResult
 
 
@@ -70,18 +70,9 @@ class WM_OT_common_probe_cancel(bpy.types.Operator):
         return {"CANCELLED"}
 
 
-class WM_OT_common_probe_call_menu(bpy.types.Operator):
+class WM_OT_common_probe_call_menu(CallMenuBase):
     bl_idname = "wm.common_probe_call_menu"
     bl_label = "Call Menu"
-
-    count_usage = False
-
-    name: bpy.props.StringProperty(name="Name")
-
-    def execute(self, context: bpy.types.Context) -> OperatorResult:
-        usage_stats.count_menu(self.name)
-
-        return {"FINISHED"}
 
 
 CLASSES = (

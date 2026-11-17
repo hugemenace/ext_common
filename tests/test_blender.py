@@ -2126,13 +2126,19 @@ import time
 import types
 
 from bl_ext.{REPOSITORY}.{EXTENSION_ID} import HOST
-from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import usage_stats, usage_state
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import menus, usage_stats, usage_state
 from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.operators import usage_operators
 from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.preferences import probe_preferences
 
 usage_stats._in_background = lambda: False
 usage_stats._packaged = lambda host: True
 usage_stats._send = lambda url, beacon, done: done(usage_state.send(url, beacon))
+
+# Background Blender crashes if it opens a menu, so the menu operators are recorded instead of called.
+OPENED = []
+menus.bpy = types.SimpleNamespace(ops=types.SimpleNamespace(wm=types.SimpleNamespace(
+    call_menu=lambda name: OPENED.append(("menu", name)), call_menu_pie=lambda name: OPENED.append(("pie", name)),
+)))
 
 
 def begin(url="https://example.com/extensions/v1/beacon"):
@@ -2162,6 +2168,8 @@ bpy.ops.wm.common_probe_cancel()
 bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_main")
 bpy.ops.wm.common_probe_call_menu(name="VIEW3D_MT_add")
 bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_missing")
+bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_main", pie=True)
+bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_main")
 
 # An `invoke` that calls `execute` finishes twice on the same instance.
 operator = types.SimpleNamespace()
@@ -2172,15 +2180,17 @@ usage_stats._counted(types.SimpleNamespace(), "wm.common_probe_invoke", {"RUNNIN
 unregistered = usage_operators.WM_OT_common_probe_unregistered.execute
 print("COUNTS", json.dumps(counts(), sort_keys=True))
 print("UNREGISTERED WRAPPED", getattr(unregistered, usage_stats.WRAPPED, False))
+print("OPENED", OPENED[-2:])
 """
     completed = run_probe(os.environ[variable], tmp_path, script)
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
     expected = {
-        "COMMON_PROBE_MT_main": 1, "wm.common_probe_count": 2, "wm.common_probe_count_derived": 1,
+        "COMMON_PROBE_MT_main": 3, "wm.common_probe_count": 2, "wm.common_probe_count_derived": 1,
         "wm.common_probe_invoke": 1,
     }
     assert "UNREGISTERED WRAPPED False" in completed.stdout
+    assert "OPENED [('pie', 'COMMON_PROBE_MT_main'), ('menu', 'COMMON_PROBE_MT_main')]" in completed.stdout
     assert f"COUNTS {json.dumps(expected, sort_keys=True)}" in completed.stdout
 
 

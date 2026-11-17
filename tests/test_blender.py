@@ -586,6 +586,33 @@ print("DISABLED", bpy.app.timers.is_registered(probe_preferences.STORE._timer), 
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_an_extension_enabled_for_one_session_has_preferences_and_leaves_none_behind(
+    tmp_path: Path, variable: str,
+) -> None:
+    script = """
+addon_utils.disable(MODULE, default_set=True)
+print("BEFORE", MODULE in bpy.context.preferences.addons)
+
+addon_utils.enable(MODULE, default_set=False)
+print("ENABLED", addon_utils.check(MODULE)[1], MODULE in bpy.context.preferences.addons)
+show("PREFERENCES")
+print("COUNTED", bpy.ops.wm.common_probe_count())
+
+addon_utils.disable(MODULE, default_set=False)
+print("DISABLED", addon_utils.check(MODULE)[1], MODULE in bpy.context.preferences.addons)
+"""
+    completed = run_probe(os.environ[variable], tmp_path, RESTART + script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "BEFORE False" in completed.stdout
+    assert "ENABLED True True" in completed.stdout
+    assert "PREFERENCES A ['Y'] Hello 3" in completed.stdout
+    assert "COUNTED {'FINISHED'}" in completed.stdout
+    assert "DISABLED False False" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_a_new_version_waits_for_a_restart_after_another_loaded(tmp_path: Path, variable: str) -> None:
     script = f"""
 import os

@@ -24,7 +24,7 @@ import inspect
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from bpy.types import AddonPreferences, BoolProperty, Context, EnumProperty, Property
+from bpy.types import Addons, AddonPreferences, BoolProperty, Context, EnumProperty, Property
 
 from . import host
 from .preferences import get_preferences
@@ -71,6 +71,7 @@ class PreferenceStore:
         self.previous_sections = tuple(previous_sections)
         self._annotations: dict[str, Any] = {}
         self._loading = False
+        self._added_entry = False
         # Blender matches timers by identity, so one bound method is
         # stored and used to both register and unregister the timer.
         self._timer = self.save
@@ -81,6 +82,7 @@ class PreferenceStore:
     # Properties that the class inherits from a mixin are copied onto the class with
     # the chained callback, which Blender uses in place of the mixin's own declaration.
     def register(self) -> None:
+        self._added_entry = _ensure_entry()
         self._annotations = dict(self.kind.__annotations__)
         annotations = {**_mixin_annotations(self.kind), **self._annotations}
         self.kind.__annotations__ = {name: self._chained(value) for name, value in annotations.items()}
@@ -94,6 +96,10 @@ class PreferenceStore:
         self.save()
         bpy.utils.unregister_class(self.kind)
         self.kind.__annotations__ = self._annotations
+
+        if self._added_entry:
+            _remove_entry()
+            self._added_entry = False
 
     def save(self) -> None:
         preferences = get_preferences(self.kind)
@@ -196,6 +202,37 @@ class PreferenceStore:
             temporary.replace(path)
         except OSError as error:
             host.log(f"Couldn't save {path}: {error}")
+
+
+# Blender adds an extension's entry to the preferences only when the extension is enabled
+# there. An extension enabled for one session, with `--addons` or `addon_utils.enable`, has no
+# entry, so the store adds one, as Blender does when it enables an extension there. Otherwise,
+# the extension has no preferences, and registration fails when the store loads them.
+def _ensure_entry() -> bool:
+    addons = _addons()
+
+    if host.package() in addons:
+        return False
+
+    addons.new().module = host.package()
+
+    return True
+
+
+# The store removes only an entry it added, so an extension enabled for one session stays out of the saved preferences.
+def _remove_entry() -> None:
+    addons = _addons()
+    entry = addons.get(host.package())
+
+    if entry is not None:
+        addons.remove(entry)
+
+
+def _addons() -> Addons:
+    preferences = bpy.context.preferences
+    assert preferences is not None
+
+    return preferences.addons
 
 
 def _mixin_annotations(kind: type) -> dict[str, Any]:

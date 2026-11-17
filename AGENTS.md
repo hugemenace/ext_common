@@ -77,7 +77,8 @@ ext_common/
 ├── attributes.py         mesh domains, and named attributes read and written in edit mode
 ├── vertex_groups.py      the active deform layer, and vertex group weights read and written in edit mode
 ├── materials.py          viewport and shader colours, object and face materials
-├── modifiers.py          adds modifiers with working settings, and orders the stack
+├── modifiers.py          adds modifiers with working settings, orders the stack, and finds modifiers by kind, such as
+│                         Blender's Smooth by Angle
 ├── booleans.py           the boolean solver across Blender versions, and the booleans that use an object
 ├── lattices.py           an object's lattice, lattices that wrap an object, their resolution and snapshots
 ├── node_groups.py        Geometry Nodes modifier inputs across Blender versions

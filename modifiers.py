@@ -23,8 +23,8 @@ from collections.abc import Sequence
 from typing import Callable, Optional, cast
 from bpy.types import (
     BevelModifier, BooleanModifier, CorrectiveSmoothModifier, DecimateModifier, LatticeModifier, MirrorModifier,
-    Modifier, Object, RemeshModifier, SimpleDeformModifier, SolidifyModifier, SubsurfModifier, TriangulateModifier,
-    WeightedNormalModifier, WeldModifier,
+    Modifier, NodesModifier, Object, RemeshModifier, SimpleDeformModifier, SolidifyModifier, SubsurfModifier,
+    TriangulateModifier, WeightedNormalModifier, WeldModifier,
 )
 
 from .booleans import fast_boolean_solver
@@ -32,6 +32,9 @@ from .booleans import fast_boolean_solver
 
 _ModifierPredicate = Callable[[Modifier], bool]
 PlacementRule = Callable[[Object, Modifier], Optional[int]]
+
+# The node group that Blender's Shade Auto Smooth adds, in its Smooth by Angle modifier.
+BLENDER_SMOOTH_BY_ANGLE = "Smooth by Angle"
 
 
 def add_boolean_modifier(target: Object, util: Object, operation: str) -> BooleanModifier:
@@ -222,6 +225,16 @@ def is_triangulate_modifier(modifier: Modifier) -> bool:
 
 def is_weighted_normal_modifier(modifier: Modifier) -> bool:
     return modifier.type == "WEIGHTED_NORMAL"
+
+
+# If a node group with Blender's name already exists in the file, Blender gives the new one a numbered suffix.
+def is_blender_smooth_by_angle_modifier(modifier: Modifier) -> bool:
+    if not isinstance(modifier, NodesModifier) or modifier.node_group is None:
+        return False
+
+    name = modifier.node_group.name
+
+    return name == BLENDER_SMOOTH_BY_ANGLE or name.startswith(f"{BLENDER_SMOOTH_BY_ANGLE}.")
 
 
 def is_vertex_bevel_modifier(modifier: Modifier) -> bool:

@@ -1555,6 +1555,34 @@ print("BONE", bones.is_pose_bone_selected(pose_bone), len(bpy.context.selected_p
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_blenders_smooth_by_angle_modifier_is_found_by_its_node_groups_name(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from {COMMON} import modifiers
+
+cube = bpy.data.objects["Cube"]
+
+
+def add(name):
+    modifier = cube.modifiers.new(name, "NODES")
+    modifier.node_group = bpy.data.node_groups.new(name, "GeometryNodeTree")
+
+    return modifier
+
+
+added = [add("Smooth by Angle"), add("Smooth by Angle"), add("Smooth by Angle Custom")]
+bevel = cube.modifiers.new("Bevel", "BEVEL")
+groups = [modifier.node_group.name for modifier in added]
+print("FOUND", groups, [modifiers.is_blender_smooth_by_angle_modifier(modifier) for modifier in (*added, bevel)])
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    groups = "['Smooth by Angle', 'Smooth by Angle.001', 'Smooth by Angle Custom']"
+    assert f"FOUND {groups} [True, True, False, False]" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_modifiers_lattices_and_node_inputs_are_added_ordered_and_read_back(tmp_path: Path, variable: str) -> None:
     script = f"""
 from {COMMON} import booleans, lattices, modifiers, node_groups

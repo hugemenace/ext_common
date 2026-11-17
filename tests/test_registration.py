@@ -253,6 +253,7 @@ def test_reload_package_reloads_each_loaded_module_after_the_siblings_it_imports
     })
     alpha = importlib.import_module("reloaded.alpha")
     importlib.import_module("reloaded.bravo")
+    registration.reload_package("reloaded")
     write_package(tmp_path, {"reloaded/charlie.py": "VALUE = 20\n"})
     reloaded: list[str] = []
     reload = importlib.reload
@@ -269,6 +270,25 @@ def test_reload_package_reloads_each_loaded_module_after_the_siblings_it_imports
     assert reloaded == ["reloaded.charlie", "reloaded.alpha", "reloaded.bravo"]
     assert getattr(alpha, "VALUE") == 20
     assert "reloaded.unused" not in sys.modules
+
+
+def test_reload_package_reloads_nothing_on_the_first_import(
+    tmp_path: Path, events: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_package(tmp_path, {"first/__init__.py": "", "first/alpha.py": "VALUE = 1\n"})
+    importlib.import_module("first.alpha")
+    reloaded: list[str] = []
+
+    def recording_reload(module: ModuleType) -> ModuleType:
+        reloaded.append(module.__name__)
+
+        return module
+
+    monkeypatch.setattr(registration.importlib, "reload", recording_reload)
+
+    registration.reload_package("first")
+
+    assert reloaded == []
 
 
 def test_each_group_reloads_after_the_groups_before_it_register(

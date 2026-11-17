@@ -32,6 +32,7 @@ from . import host
 
 DEBUG_FILE = "DEBUG"
 DEFAULT_ORDER = 0
+IMPORTED_MARK = "_imported_by_root"
 
 # A `from . import` can list its names in brackets over several lines, so its names are read up to the closing bracket.
 SIBLING_IMPORT = re.compile(
@@ -94,9 +95,18 @@ def reload_registerables(registerables: Sequence[ModuleType]) -> None:
         _log_registerable("Reloaded", registerable)
 
 
-# Blender's Reload Scripts reloads only an add-on's root module, so the root calls this for the modules in
+# Blender's Reload Scripts reloads only an extension's root module, so the root calls this for the modules in
 # `common`. Modules that have not been imported yet are left out, since the next import loads them from disk.
+# The root also calls this when it is first imported, when every loaded module has only just been imported.
+# So the first call marks the package and reloads nothing, and only a call on a marked package reloads.
 def reload_package(package_name: str) -> None:
+    package = sys.modules[package_name]
+
+    if not getattr(package, IMPORTED_MARK, False):
+        setattr(package, IMPORTED_MARK, True)
+
+        return
+
     loaded = [module for name, module in list(sys.modules.items()) if name.rpartition(".")[0] == package_name]
 
     for module in sort_by_sibling_imports(loaded):

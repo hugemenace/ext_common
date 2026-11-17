@@ -17,6 +17,7 @@
 # ~~~
 
 
+import re
 import ast
 import inspect
 
@@ -28,6 +29,12 @@ from ..tooling.lib.native import load_binary
 
 
 STUBS = Path(__file__).resolve().parents[1] / "predict_analysers.py"
+CRATE = Path(__file__).resolve().parents[1] / "crate" / "src"
+
+PYMETHODS = re.compile(r"#\[pymethods\]\s*impl\s+(?P<name>\w+)\s*\{")
+RUST_FUNCTION = re.compile(r"fn\s+(?P<name>\w+)\s*\((?P<parameters>[^)]*)\)")
+RUST_ARRAY = re.compile(r"(?P<parameter>\w+):\s*PyReadonlyArray\d<'_,\s*(?P<dtype>\w+)>")
+NUMPY_DTYPES = {"u8": "uint8", "i32": "int32", "f32": "float32", "f64": "float64"}
 
 native = load_binary(TEST_MODULE)
 
@@ -68,6 +75,39 @@ def _stubbed_parameters(function: ast.FunctionDef, method: bool) -> list[str]:
     names = [argument.arg for argument in arguments]
 
     return names[1:] if method and names[:1] == ["self"] else names
+
+
+# Each array parameter of a Rust method, keyed by class, method and parameter, mapped to its stub annotation.
+def _rust_arrays() -> dict[tuple[str, str, str], str]:
+    arrays: dict[tuple[str, str, str], str] = {}
+
+    for path in sorted(CRATE.rglob("*.rs")):
+        text = path.read_text(encoding="utf-8")
+        blocks = list(PYMETHODS.finditer(text))
+
+        for index, block in enumerate(blocks):
+            end = blocks[index + 1].start() if index + 1 < len(blocks) else len(text)
+
+            for function in RUST_FUNCTION.finditer(text, block.end(), end):
+                for array in RUST_ARRAY.finditer(function.group("parameters")):
+                    key = (block.group("name"), function.group("name"), array.group("parameter"))
+                    arrays[key] = f"NDArray[np.{NUMPY_DTYPES[array.group('dtype')]}]"
+
+    return arrays
+
+
+def _stubbed_arrays() -> dict[tuple[str, str, str], str]:
+    arrays: dict[tuple[str, str, str], str] = {}
+
+    for class_name, stub in _stub_classes().items():
+        for name, method in _stub_functions(stub.body).items():
+            for argument in method.args.args:
+                annotation = ast.unparse(argument.annotation) if argument.annotation else ""
+
+                if annotation.startswith("NDArray"):
+                    arrays[(class_name, name, argument.arg)] = annotation
+
+    return arrays
 
 
 def _parameters(function: Any) -> list[str]:
@@ -111,3 +151,8 @@ def test_the_stubs_give_each_method_its_parameters_in_order() -> None:
             function = getattr(getattr(native, class_name), name)
 
             assert _stubbed_parameters(method, method=True) == _parameters(function), f"{class_name}.{name}"
+
+
+# The binary does not say what dtype each array takes, so the stubs are compared with the Rust source.
+def test_the_stubs_give_each_array_the_dtype_in_the_rust_signature() -> None:
+    assert _stubbed_arrays() == _rust_arrays()

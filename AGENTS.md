@@ -123,8 +123,8 @@ ext_common/
   - a tab;
   - an operator.
 - **Rust** runs through `check.py`'s `rust` check, which covers `crate` and `test_module`.
-- **The analysers** are tested in `tests/test_analyse_<mode>.py`, `tests/test_analyse_shape.py`, `tests/test_analyse_intersection.py` and `tests/test_helper_functions.py`, through `test_module`, a native module whose `#[pymodule]` only calls `common::register`. Build it first with `build_native.py`. `tests/test_predict_analysers.py` checks that the stubs in `predict_analysers.py` declare exactly what `register` adds, with each parameter in order.
-- **Drawing can't be tested headlessly.** Blender has no layout or GPU drawing in the background. After changing a popup, a notice, a preference tab or `drawing`, check it by hand in a running Blender, with the probe or an add-on that uses it installed.
+- **The analysers** are tested in `tests/test_analyse_<mode>.py`, `tests/test_analyse_shape.py`, `tests/test_analyse_intersection.py` and `tests/test_helper_functions.py`, through `test_module`, a native module whose `#[pymodule]` only calls `common::register`. Build it first with `build_native.py`. `tests/test_predict_analysers.py` checks that the stubs in `predict_analysers.py` declare exactly what `register` adds, with each parameter in order, and give each array the dtype in its Rust signature. `tests/test_analyse_arrays.py` checks that an array that is not contiguous raises an error instead of closing Blender.
+- **Drawing can't be tested headlessly.** Blender has no layout or GPU drawing in the background. After changing a popup, a notice, a preference tab or `drawing`, check it by hand in a running Blender, with the probe or an extension that uses it installed.
 - `tests/` is a package, so tests import the modules relatively (`from .. import registration`).
 
 

@@ -16,6 +16,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use crate::predict::slice;
 use crate::predict::tokens::*;
 use numpy::PyReadonlyArray1;
 use pyo3::exceptions::PyValueError;
@@ -108,12 +109,6 @@ impl MeshIntersectionAnalyser {
 
         tokens
     }
-}
-
-fn slice<'a, T: numpy::Element>(array: &'a PyReadonlyArray1<'_, T>) -> PyResult<&'a [T]> {
-    array
-        .as_slice()
-        .map_err(|_| PyValueError::new_err("Each array must be contiguous"))
 }
 
 #[derive(Clone, Copy)]

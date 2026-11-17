@@ -16,6 +16,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use crate::predict::slice;
 use crate::predict::tokens::*;
 use numpy::PyReadonlyArray1;
 use pyo3::prelude::*;
@@ -110,15 +111,19 @@ impl EditCurveAnalyser {
         left_handle_selection: PyReadonlyArray1<'_, u8>,
         right_handle_selection: PyReadonlyArray1<'_, u8>,
         handle_encodings: PyReadonlyArray1<'_, i32>,
-    ) {
-        self.bezier_control_point_select = control_point_selection.as_slice().unwrap().to_vec();
-        self.bezier_left_handle_select = left_handle_selection.as_slice().unwrap().to_vec();
-        self.bezier_right_handle_select = right_handle_selection.as_slice().unwrap().to_vec();
-        self.handle_encodings = handle_encodings.as_slice().unwrap().to_vec();
+    ) -> PyResult<()> {
+        self.bezier_control_point_select = slice(&control_point_selection)?.to_vec();
+        self.bezier_left_handle_select = slice(&left_handle_selection)?.to_vec();
+        self.bezier_right_handle_select = slice(&right_handle_selection)?.to_vec();
+        self.handle_encodings = slice(&handle_encodings)?.to_vec();
+
+        Ok(())
     }
 
-    fn set_nurb_poly(&mut self, select: PyReadonlyArray1<'_, u8>) {
-        self.nurb_poly_select = select.as_slice().unwrap().to_vec();
+    fn set_nurb_poly(&mut self, select: PyReadonlyArray1<'_, u8>) -> PyResult<()> {
+        self.nurb_poly_select = slice(&select)?.to_vec();
+
+        Ok(())
     }
 
     fn set_point_properties(
@@ -126,10 +131,12 @@ impl EditCurveAnalyser {
         radii: PyReadonlyArray1<'_, f32>,
         weights: PyReadonlyArray1<'_, f32>,
         tilts: PyReadonlyArray1<'_, f32>,
-    ) {
-        self.radii = radii.as_slice().unwrap().to_vec();
-        self.weights = weights.as_slice().unwrap().to_vec();
-        self.tilts = tilts.as_slice().unwrap().to_vec();
+    ) -> PyResult<()> {
+        self.radii = slice(&radii)?.to_vec();
+        self.weights = slice(&weights)?.to_vec();
+        self.tilts = slice(&tilts)?.to_vec();
+
+        Ok(())
     }
 
     fn set_spline_points(&mut self, point_counts: Vec<usize>, cyclic: Vec<bool>) {
@@ -142,10 +149,12 @@ impl EditCurveAnalyser {
         positions: PyReadonlyArray1<'_, f32>,
         left_handles: PyReadonlyArray1<'_, f32>,
         right_handles: PyReadonlyArray1<'_, f32>,
-    ) {
-        self.positions = vectors(positions.as_slice().unwrap());
-        self.left_handles = vectors(left_handles.as_slice().unwrap());
-        self.right_handles = vectors(right_handles.as_slice().unwrap());
+    ) -> PyResult<()> {
+        self.positions = vectors(slice(&positions)?);
+        self.left_handles = vectors(slice(&left_handles)?);
+        self.right_handles = vectors(slice(&right_handles)?);
+
+        Ok(())
     }
 
     fn set_point_states(
@@ -153,10 +162,12 @@ impl EditCurveAnalyser {
         hidden: PyReadonlyArray1<'_, u8>,
         reference_selected: PyReadonlyArray1<'_, u8>,
         selected: PyReadonlyArray1<'_, u8>,
-    ) {
-        self.hidden = hidden.as_slice().unwrap().to_vec();
-        self.reference_selected = reference_selected.as_slice().unwrap().to_vec();
-        self.selected = selected.as_slice().unwrap().to_vec();
+    ) -> PyResult<()> {
+        self.hidden = slice(&hidden)?.to_vec();
+        self.reference_selected = slice(&reference_selected)?.to_vec();
+        self.selected = slice(&selected)?.to_vec();
+
+        Ok(())
     }
 
     fn set_object_matrix(&mut self, matrix: [Vector3; 3]) {

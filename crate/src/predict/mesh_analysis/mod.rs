@@ -16,6 +16,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use crate::predict::slice;
 use crate::predict::tokens::*;
 use numpy::{PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::prelude::*;
@@ -117,9 +118,11 @@ impl EditMeshAnalyser {
         Self::default()
     }
 
-    fn set_verts(&mut self, co: PyReadonlyArray2<'_, f32>, select: PyReadonlyArray1<'_, u8>) {
-        self.vertex_positions = co.as_slice().unwrap().to_vec();
-        self.vertex_selection = select.as_slice().unwrap().to_vec();
+    fn set_verts(&mut self, co: PyReadonlyArray2<'_, f32>, select: PyReadonlyArray1<'_, u8>) -> PyResult<()> {
+        self.vertex_positions = slice(&co)?.to_vec();
+        self.vertex_selection = slice(&select)?.to_vec();
+
+        Ok(())
     }
 
     fn set_edges(
@@ -130,13 +133,15 @@ impl EditMeshAnalyser {
         sharp: PyReadonlyArray1<'_, u8>,
         crease: PyReadonlyArray1<'_, f32>,
         bevel: PyReadonlyArray1<'_, f32>,
-    ) {
-        self.edge_vertices = verts.as_slice().unwrap().to_vec();
-        self.edge_selection = select.as_slice().unwrap().to_vec();
-        self.edge_seam = seam.as_slice().unwrap().to_vec();
-        self.edge_sharp = sharp.as_slice().unwrap().to_vec();
-        self.edge_crease = crease.as_slice().unwrap().to_vec();
-        self.edge_bevel = bevel.as_slice().unwrap().to_vec();
+    ) -> PyResult<()> {
+        self.edge_vertices = slice(&verts)?.to_vec();
+        self.edge_selection = slice(&select)?.to_vec();
+        self.edge_seam = slice(&seam)?.to_vec();
+        self.edge_sharp = slice(&sharp)?.to_vec();
+        self.edge_crease = slice(&crease)?.to_vec();
+        self.edge_bevel = slice(&bevel)?.to_vec();
+
+        Ok(())
     }
 
     fn set_faces(
@@ -146,12 +151,14 @@ impl EditMeshAnalyser {
         loop_offsets: PyReadonlyArray1<'_, i32>,
         loop_edge_indices: PyReadonlyArray1<'_, i32>,
         loop_vert_indices: PyReadonlyArray1<'_, i32>,
-    ) {
-        self.face_selection = select.as_slice().unwrap().to_vec();
-        self.face_normals = normals.as_slice().unwrap().to_vec();
-        self.loop_offsets = loop_offsets.as_slice().unwrap().to_vec();
-        self.loop_edges = loop_edge_indices.as_slice().unwrap().to_vec();
-        self.loop_vertices = loop_vert_indices.as_slice().unwrap().to_vec();
+    ) -> PyResult<()> {
+        self.face_selection = slice(&select)?.to_vec();
+        self.face_normals = slice(&normals)?.to_vec();
+        self.loop_offsets = slice(&loop_offsets)?.to_vec();
+        self.loop_edges = slice(&loop_edge_indices)?.to_vec();
+        self.loop_vertices = slice(&loop_vert_indices)?.to_vec();
+
+        Ok(())
     }
 
     fn set_active(&mut self, vert_index: i32, edge_index: i32, face_index: i32, vert_in_vertex_group: i32) {

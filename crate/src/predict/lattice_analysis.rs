@@ -16,6 +16,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use crate::predict::slice;
 use crate::predict::tokens::*;
 use numpy::PyReadonlyArray1;
 use pyo3::prelude::*;
@@ -46,8 +47,10 @@ impl EditLatticeAnalyser {
         Self::default()
     }
 
-    fn set_points(&mut self, select: PyReadonlyArray1<'_, u8>) {
-        self.point_select = select.as_slice().unwrap().to_vec();
+    fn set_points(&mut self, select: PyReadonlyArray1<'_, u8>) -> PyResult<()> {
+        self.point_select = slice(&select)?.to_vec();
+
+        Ok(())
     }
 
     fn set_dimensions(&mut self, u: usize, v: usize, w: usize) {

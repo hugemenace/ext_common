@@ -16,6 +16,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use crate::predict::slice;
 use crate::predict::tokens::*;
 use numpy::PyReadonlyArray1;
 use pyo3::prelude::*;
@@ -427,15 +428,17 @@ impl ObjectAnalyser {
         dimensions_z: PyReadonlyArray1<'_, f32>,
         has_materials: PyReadonlyArray1<'_, i32>,
         has_modifiers: PyReadonlyArray1<'_, i32>,
-    ) {
+    ) -> PyResult<()> {
         self.obj_names = names;
         self.obj_types = types;
-        self.obj_flags = flags.as_slice().unwrap().to_vec();
-        self.obj_dimensions_x = dimensions_x.as_slice().unwrap().to_vec();
-        self.obj_dimensions_y = dimensions_y.as_slice().unwrap().to_vec();
-        self.obj_dimensions_z = dimensions_z.as_slice().unwrap().to_vec();
-        self.obj_has_materials = has_materials.as_slice().unwrap().to_vec();
-        self.obj_has_modifiers = has_modifiers.as_slice().unwrap().to_vec();
+        self.obj_flags = slice(&flags)?.to_vec();
+        self.obj_dimensions_x = slice(&dimensions_x)?.to_vec();
+        self.obj_dimensions_y = slice(&dimensions_y)?.to_vec();
+        self.obj_dimensions_z = slice(&dimensions_z)?.to_vec();
+        self.obj_has_materials = slice(&has_materials)?.to_vec();
+        self.obj_has_modifiers = slice(&has_modifiers)?.to_vec();
+
+        Ok(())
     }
 
     fn set_scene(&mut self, has_active_camera: bool) {

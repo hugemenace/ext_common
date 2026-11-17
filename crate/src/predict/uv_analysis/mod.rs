@@ -16,6 +16,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use crate::predict::slice;
 use crate::predict::tokens::*;
 use numpy::{PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::prelude::*;
@@ -81,19 +82,23 @@ impl EditUvAnalyser {
         vert_select: PyReadonlyArray1<'_, u8>,
         edge_select: PyReadonlyArray1<'_, u8>,
         pins: PyReadonlyArray1<'_, u8>,
-    ) {
-        self.loop_vert_indices = vert_indices.as_slice().unwrap().to_vec();
-        self.loop_edge_indices = edge_indices.as_slice().unwrap().to_vec();
-        self.loop_uvs = uvs.as_slice().unwrap().to_vec();
-        self.loop_positions = positions.as_slice().unwrap().to_vec();
-        self.loop_vert_selection = vert_select.as_slice().unwrap().to_vec();
-        self.loop_edge_selection = edge_select.as_slice().unwrap().to_vec();
-        self.loop_pins = pins.as_slice().unwrap().to_vec();
+    ) -> PyResult<()> {
+        self.loop_vert_indices = slice(&vert_indices)?.to_vec();
+        self.loop_edge_indices = slice(&edge_indices)?.to_vec();
+        self.loop_uvs = slice(&uvs)?.to_vec();
+        self.loop_positions = slice(&positions)?.to_vec();
+        self.loop_vert_selection = slice(&vert_select)?.to_vec();
+        self.loop_edge_selection = slice(&edge_select)?.to_vec();
+        self.loop_pins = slice(&pins)?.to_vec();
+
+        Ok(())
     }
 
-    fn set_faces(&mut self, select: PyReadonlyArray1<'_, u8>, loop_offsets: PyReadonlyArray1<'_, i32>) {
-        self.face_selection = select.as_slice().unwrap().to_vec();
-        self.face_loop_offsets = loop_offsets.as_slice().unwrap().to_vec();
+    fn set_faces(&mut self, select: PyReadonlyArray1<'_, u8>, loop_offsets: PyReadonlyArray1<'_, i32>) -> PyResult<()> {
+        self.face_selection = slice(&select)?.to_vec();
+        self.face_loop_offsets = slice(&loop_offsets)?.to_vec();
+
+        Ok(())
     }
 
     fn set_mode(&mut self, flags: u8) {

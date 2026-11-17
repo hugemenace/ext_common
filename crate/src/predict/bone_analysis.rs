@@ -16,6 +16,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use crate::predict::slice;
 use crate::predict::tokens::*;
 use numpy::PyReadonlyArray1;
 use pyo3::prelude::*;
@@ -443,15 +444,17 @@ impl EditArmatureAnalyser {
         colors: Vec<String>,
         shape_ids: Vec<String>,
         collection_keys: Vec<String>,
-    ) {
+    ) -> PyResult<()> {
         self.bone_names = names;
-        self.bone_select = select.as_slice().unwrap().to_vec();
-        self.bone_lengths = lengths.as_slice().unwrap().to_vec();
-        self.bone_parent_indices = parent_indices.as_slice().unwrap().to_vec();
-        self.bone_child_count = child_count.as_slice().unwrap().to_vec();
+        self.bone_select = slice(&select)?.to_vec();
+        self.bone_lengths = slice(&lengths)?.to_vec();
+        self.bone_parent_indices = slice(&parent_indices)?.to_vec();
+        self.bone_child_count = slice(&child_count)?.to_vec();
         self.bone_colors = colors;
         self.bone_shape_ids = shape_ids;
         self.bone_collection_keys = collection_keys;
+
+        Ok(())
     }
 
     fn analyse(&self) -> Vec<String> {
@@ -531,15 +534,17 @@ impl PoseArmatureAnalyser {
         colors: Vec<String>,
         shape_ids: Vec<String>,
         collection_keys: Vec<String>,
-    ) {
+    ) -> PyResult<()> {
         self.bone_names = names;
-        self.bone_select = select.as_slice().unwrap().to_vec();
-        self.bone_lengths = lengths.as_slice().unwrap().to_vec();
-        self.bone_parent_indices = parent_indices.as_slice().unwrap().to_vec();
-        self.bone_child_count = child_count.as_slice().unwrap().to_vec();
+        self.bone_select = slice(&select)?.to_vec();
+        self.bone_lengths = slice(&lengths)?.to_vec();
+        self.bone_parent_indices = slice(&parent_indices)?.to_vec();
+        self.bone_child_count = slice(&child_count)?.to_vec();
         self.bone_colors = colors;
         self.bone_shape_ids = shape_ids;
         self.bone_collection_keys = collection_keys;
+
+        Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]

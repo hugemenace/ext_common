@@ -207,13 +207,8 @@ def _send_pending() -> None:
 def _wrap_operators() -> None:
     prefix = f"{package()}."
 
-    for name in dir(bpy.types):
-        cls = getattr(bpy.types, name, None)
-
-        if not isinstance(cls, type) or not issubclass(cls, Operator) or not cls.__module__.startswith(prefix):
-            continue
-
-        if not getattr(cls, OPT_OUT, True):
+    for cls in _operator_classes():
+        if not cls.__module__.startswith(prefix) or not cls.is_registered or not getattr(cls, OPT_OUT, True):
             continue
 
         for method in ("execute", "invoke", "modal"):
@@ -221,6 +216,25 @@ def _wrap_operators() -> None:
 
             if original is not None and not getattr(original, WRAPPED, False):
                 setattr(cls, method, _wrapped(cls, method, original))
+
+
+# A class can inherit from several subclasses of `Operator`, so each class is listed once.
+def _operator_classes() -> list[type[Operator]]:
+    classes: list[type[Operator]] = []
+    seen: set[type[Operator]] = set()
+    pending = Operator.__subclasses__()
+
+    while pending:
+        cls = pending.pop()
+
+        if cls in seen:
+            continue
+
+        seen.add(cls)
+        classes.append(cls)
+        pending.extend(cls.__subclasses__())
+
+    return classes
 
 
 def _wrapped(cls: type, method: str, original: Callable[..., Any]) -> Callable[..., Any]:

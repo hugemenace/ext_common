@@ -2094,6 +2094,7 @@ import types
 
 from bl_ext.{REPOSITORY}.{EXTENSION_ID} import HOST
 from bl_ext.{REPOSITORY}.{EXTENSION_ID}.common import usage_stats, usage_state
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.operators import usage_operators
 from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.preferences import probe_preferences
 
 usage_stats._in_background = lambda: False
@@ -2123,6 +2124,7 @@ def test_finished_operators_and_the_add_ons_own_menus_are_counted_once(tmp_path:
 begin()
 bpy.ops.wm.common_probe_count()
 bpy.ops.wm.common_probe_count()
+bpy.ops.wm.common_probe_count_derived()
 bpy.ops.wm.common_probe_cancel()
 bpy.ops.wm.common_probe_call_menu(name="COMMON_PROBE_MT_main")
 bpy.ops.wm.common_probe_call_menu(name="VIEW3D_MT_add")
@@ -2134,12 +2136,18 @@ usage_stats._counted(operator, "wm.common_probe_invoke", {"FINISHED"})
 usage_stats._counted(operator, "wm.common_probe_invoke", {"FINISHED"})
 usage_stats._counted(types.SimpleNamespace(), "wm.common_probe_invoke", {"RUNNING_MODAL"})
 
+unregistered = usage_operators.WM_OT_common_probe_unregistered.execute
 print("COUNTS", json.dumps(counts(), sort_keys=True))
+print("UNREGISTERED WRAPPED", getattr(unregistered, usage_stats.WRAPPED, False))
 """
     completed = run_probe(os.environ[variable], tmp_path, script)
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    expected = {"COMMON_PROBE_MT_main": 1, "wm.common_probe_count": 2, "wm.common_probe_invoke": 1}
+    expected = {
+        "COMMON_PROBE_MT_main": 1, "wm.common_probe_count": 2, "wm.common_probe_count_derived": 1,
+        "wm.common_probe_invoke": 1,
+    }
+    assert "UNREGISTERED WRAPPED False" in completed.stdout
     assert f"COUNTS {json.dumps(expected, sort_keys=True)}" in completed.stdout
 
 

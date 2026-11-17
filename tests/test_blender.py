@@ -207,12 +207,18 @@ print("ENABLED", addon_utils.check(probe))
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
-def test_an_error_prints_its_traceback_in_the_background(tmp_path: Path, variable: str) -> None:
-    script = 'print("RESULT", sorted(bpy.ops.wm.common_probe_fail()))\n'
+def test_an_error_cancels_the_operator_cleans_up_and_prints_its_traceback(tmp_path: Path, variable: str) -> None:
+    script = f"""
+from bl_ext.{REPOSITORY}.{EXTENSION_ID}.modules.operators import fail_operator
+
+print("RESULT", sorted(bpy.ops.wm.common_probe_fail()))
+print("CLEANED UP", fail_operator.CLEANED_UP)
+"""
     completed = run_probe(os.environ[variable], tmp_path, script)
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "RESULT ['CANCELLED']" in completed.stdout
+    assert "CLEANED UP ['WM_OT_common_probe_fail']" in completed.stdout
     assert "RuntimeError: the probe failed on purpose" in completed.stderr
 
 

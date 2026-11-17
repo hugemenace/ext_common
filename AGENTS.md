@@ -23,9 +23,10 @@ The shared conventions in `tooling/agents/conventions.md` apply here too. Read t
 ext_common/
 ├── host.py               Host, Metadata and Icon; the add-on's package, ID and root; log()
 ├── registration.py       finds groups and their modules, registers them in ORDER, reloads, unwinds on failure
-├── bootstrap.py          the add-on's entry point, the version string, the restart and reload flags
-├── native.py             loads _native-<platform> into the add-on's native group
-├── errors.py             the error popup with a link to the add-on's support page
+├── bootstrap.py          the extension's entry point, the version string, the restart and reload flags
+├── native.py             loads _native-<platform> into the extension's native group
+├── errors.py             the error popup with a link to the extension's support page, and reports_errors, which
+│                         reports an operator method's error and cancels it
 ├── operators.py          OperatorResult; ModalProgress, a modal operator's timer and its progress in the status bar,
 │                         with the time elapsed and an estimate of the time left; JobWatch, which notes Esc while a
 │                         Blender job runs; run_operator, which runs an operator by idname with a typed result

@@ -156,6 +156,57 @@ print("ENABLED", addon_utils.check("bl_ext.{REPOSITORY}.{EXTENSION_ID}"))
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_reload_scripts_picks_up_edited_and_added_group_modules(tmp_path: Path, variable: str) -> None:
+    script = f"""
+import sys
+
+from pathlib import Path
+
+probe = "bl_ext.{REPOSITORY}.{EXTENSION_ID}"
+hello = sys.modules[f"{{probe}}.modules.operators.say_hello_operator"]
+operators = Path(hello.__file__).parent
+greeting = operators.parent / "lib" / "greeting.py"
+hello_path = Path(hello.__file__)
+
+greeting.write_text('GREETING = "Hello again"\\n', encoding="utf-8")
+hello_source = hello_path.read_text(encoding="utf-8")
+hello_path.write_text(hello_source.replace('"Say Hello"', '"Say Hello Again"'), encoding="utf-8")
+(operators / "added_operator.py").write_text('''
+import bpy
+
+
+class WM_OT_common_probe_added(bpy.types.Operator):
+    bl_idname = "wm.common_probe_added"
+    bl_label = "Added"
+
+
+def register():
+    bpy.utils.register_class(WM_OT_common_probe_added)
+
+
+def unregister():
+    bpy.utils.unregister_class(WM_OT_common_probe_added)
+''', encoding="utf-8")
+
+bpy.utils.load_scripts(reload_scripts=True)
+
+hello = sys.modules[f"{{probe}}.modules.operators.say_hello_operator"]
+print("GREETING", hello.GREETING)
+print("LABEL", bpy.types.WM_OT_common_probe_say_hello.bl_label)
+print("ADDED", hasattr(bpy.types, "WM_OT_common_probe_added"))
+print("ENABLED", addon_utils.check(probe))
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "GREETING Hello again" in completed.stdout
+    assert "LABEL Say Hello Again" in completed.stdout
+    assert "ADDED True" in completed.stdout
+    assert "ENABLED (True, True)" in completed.stdout
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_an_error_prints_its_traceback_in_the_background(tmp_path: Path, variable: str) -> None:
     script = 'print("RESULT", sorted(bpy.ops.wm.common_probe_fail()))\n'
     completed = run_probe(os.environ[variable], tmp_path, script)

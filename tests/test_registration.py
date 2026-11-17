@@ -74,6 +74,49 @@ def unregister() -> None:
     EVENTS.append(("unregister", "{name}"))
 """
 
+STATE = """
+from journal import EVENTS
+
+EVENTS.append(("run", "state"))
+
+VALUE = "before"
+
+
+def register() -> None:
+    global VALUE
+
+    VALUE = "after"
+    EVENTS.append(("register", "state"))
+
+
+def unregister() -> None:
+    EVENTS.append(("unregister", "state"))
+"""
+
+PANEL = """
+from journal import EVENTS
+from ..lib.state import VALUE
+
+EVENTS.append(("run", "panel"))
+
+
+def register() -> None:
+    EVENTS.append(("register", "panel " + VALUE))
+
+
+def unregister() -> None:
+    EVENTS.append(("unregister", "panel"))
+"""
+
+# `ui` has no `ORDER`, so it takes the default and registers after `lib`.
+PLAIN_GROUPS = {
+    "plain/__init__.py": "",
+    "plain/lib/__init__.py": "ORDER = -50\n",
+    "plain/lib/state.py": STATE,
+    "plain/ui/__init__.py": "",
+    "plain/ui/panel.py": PANEL,
+}
+
 
 @pytest.fixture
 def addon(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -278,6 +321,64 @@ def test_a_failing_module_unwinds_the_modules_before_it(
         registration.register_registerables(registerables)
 
     assert events == [("register", "alpha"), ("register", "bravo"), ("unregister", "bravo"), ("unregister", "alpha")]
+
+
+def test_a_plain_group_runs_each_module_once_after_the_groups_before_it_register(
+    tmp_path: Path, addon: Path, events: list[tuple[str, str]]
+) -> None:
+    write_package(tmp_path, PLAIN_GROUPS)
+    modules = importlib.import_module("plain")
+    groups = registration.discover_groups(modules.__path__, modules.__name__)
+
+    assert "plain.ui.panel" not in sys.modules
+
+    registration.register_groups(groups)
+    registration.unregister_groups(groups)
+
+    assert events == [
+        ("run", "state"), ("register", "state"), ("run", "panel"), ("register", "panel after"),
+        ("unregister", "panel"), ("unregister", "state"),
+    ]
+
+
+def test_a_plain_group_picks_up_edited_and_added_modules_when_registered_again(
+    tmp_path: Path, addon: Path, events: list[tuple[str, str]]
+) -> None:
+    write_package(tmp_path, PLAIN_GROUPS)
+    modules = importlib.import_module("plain")
+    groups = registration.discover_groups(modules.__path__, modules.__name__)
+    registration.register_groups(groups)
+    registration.unregister_groups(groups)
+    events.clear()
+
+    panel = tmp_path / "plain" / "ui" / "panel.py"
+    panel.write_text(panel.read_text(encoding="utf-8").replace('"panel "', '"edited panel "'), encoding="utf-8")
+    write_package(tmp_path, {"plain/ui/added.py": REGISTERABLE.format(name="added")})
+    registration.register_groups(groups)
+
+    assert events == [
+        ("run", "state"), ("register", "state"), ("run", "panel"), ("register", "added"),
+        ("register", "edited panel after"),
+    ]
+
+
+def test_a_failing_plain_group_unwinds_its_own_modules_and_the_groups_before_it(
+    tmp_path: Path, addon: Path, events: list[tuple[str, str]]
+) -> None:
+    write_package(tmp_path, {
+        **PLAIN_GROUPS,
+        "plain/ui/zulu.py": "def register() -> None:\n    raise RuntimeError('broken')\n",
+    })
+    modules = importlib.import_module("plain")
+    groups = registration.discover_groups(modules.__path__, modules.__name__)
+
+    with pytest.raises(RuntimeError, match="broken"):
+        registration.register_groups(groups)
+
+    assert events == [
+        ("run", "state"), ("register", "state"), ("run", "panel"), ("register", "panel after"),
+        ("unregister", "panel"), ("unregister", "state"),
+    ]
 
 
 def test_unregistering_carries_on_past_a_failing_group(

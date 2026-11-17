@@ -93,32 +93,13 @@ Each subpackage of `modules/` is a group. Groups register in order of their `ORD
 | 0 | feature groups, the default |
 | 100 | `postload`, for keymaps |
 
-Every group's `__init__.py` is the same short file, apart from its `ORDER`:
+A group's `__init__.py` holds only its `ORDER`, or nothing for a feature group, which takes the default:
 
 ```python
-from ...common.registration import (
-    discover_registerables, reload_registerables, register_registerables, unregister_registerables,
-)
-
-
 ORDER = -50
-
-REGISTERABLES = tuple(discover_registerables(__path__, __name__))
-
-
-def reload() -> None:
-    reload_registerables(REGISTERABLES)
-
-
-def register() -> None:
-    register_registerables(REGISTERABLES)
-
-
-def unregister() -> None:
-    unregister_registerables(REGISTERABLES)
 ```
 
-Every module in a group is found automatically, and needs a `register()` and `unregister()` only if it registers something. A module registers after the modules in its group that it imports from, so nothing needs listing by hand. A group is reloaded after the groups before it have registered, so a value one of them sets, such as `NATIVE_AVAILABLE`, is current wherever it's imported.
+Every module in a group is found automatically, and needs a `register()` and `unregister()` only if it registers something. A module registers after the modules in its group that it imports from, so nothing needs listing by hand. A group's modules are loaded only after the groups before it have registered, so a value one of them sets, such as `NATIVE_AVAILABLE`, is current wherever it's imported. A group that defines its own `register`, such as `native`, registers itself instead, and its modules are not collected.
 
 An empty file named `DEBUG` at the add-on's root makes `registration.is_debug()` true.
 

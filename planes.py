@@ -18,7 +18,7 @@
 
 
 from bpy.types import Object
-from typing import NamedTuple, Optional, cast
+from typing import NamedTuple, cast
 from bmesh.types import BMEdge, BMFace, BMVert
 from mathutils import Matrix, Quaternion, Vector
 
@@ -82,7 +82,7 @@ def project_onto_plane(plane: Plane, point: Vector) -> Vector:
     return point - plane.normal * (point - plane.origin).dot(plane.normal)
 
 
-def ray_plane_intersection(plane: Plane, origin: Vector, direction: Vector) -> Optional[Vector]:
+def ray_plane_intersection(plane: Plane, origin: Vector, direction: Vector) -> Vector | None:
     alignment = direction.dot(plane.normal)
 
     if abs(alignment) < DEGENERATE_EPSILON:
@@ -96,7 +96,7 @@ def ray_plane_intersection(plane: Plane, origin: Vector, direction: Vector) -> O
     return origin + direction * distance
 
 
-def plane_from_face(obj: Object, face: BMFace) -> Optional[Plane]:
+def plane_from_face(obj: Object, face: BMFace) -> Plane | None:
     origin = obj.matrix_world @ face.calc_center_median()
     normal = (normal_matrix(obj) @ face.normal).normalized()
 
@@ -106,7 +106,7 @@ def plane_from_face(obj: Object, face: BMFace) -> Optional[Plane]:
     return Plane(origin, normal, stable_tangent(normal))
 
 
-def plane_from_edge(obj: Object, edge: BMEdge) -> Optional[Plane]:
+def plane_from_edge(obj: Object, edge: BMEdge) -> Plane | None:
     first, second = (obj.matrix_world @ vert.co for vert in edge.verts)
     span = second - first
 
@@ -145,13 +145,13 @@ def plane_from_vertex(obj: Object, vert: BMVert) -> Plane:
     return Plane(origin, normal, stable_tangent(normal))
 
 
-def plane_from_three_vertices(obj: Object, verts: list[BMVert], view_direction: Vector) -> Optional[Plane]:
+def plane_from_three_vertices(obj: Object, verts: list[BMVert], view_direction: Vector) -> Plane | None:
     first, second, third = (obj.matrix_world @ vert.co for vert in verts)
 
     return plane_from_three_points(first, second, third, view_direction)
 
 
-def plane_from_three_points(first: Vector, second: Vector, third: Vector, view_direction: Vector) -> Optional[Plane]:
+def plane_from_three_points(first: Vector, second: Vector, third: Vector, view_direction: Vector) -> Plane | None:
     normal = cast(Vector, (second - first).cross(third - first))
 
     if normal.length_squared < DEGENERATE_EPSILON:

@@ -19,8 +19,9 @@
 
 import bpy
 
+from typing import cast
 from collections.abc import Sequence
-from typing import Callable, Optional, cast
+from collections.abc import Callable
 from bpy.types import (
     BevelModifier, BooleanModifier, CorrectiveSmoothModifier, DecimateModifier, LatticeModifier, MirrorModifier,
     Modifier, NodesModifier, Object, RemeshModifier, SimpleDeformModifier, SolidifyModifier, SubsurfModifier,
@@ -31,7 +32,7 @@ from .booleans import fast_boolean_solver
 
 
 _ModifierPredicate = Callable[[Modifier], bool]
-PlacementRule = Callable[[Object, Modifier], Optional[int]]
+PlacementRule = Callable[[Object, Modifier], int | None]
 
 # The node group that Blender's Shade Auto Smooth adds, in its Smooth by Angle modifier.
 BLENDER_SMOOTH_BY_ANGLE = "Smooth by Angle"
@@ -85,7 +86,7 @@ def add_lattice_modifier(target: Object, lattice: Object) -> LatticeModifier:
     return modifier
 
 
-def add_mirror_modifier(target: Object, mirror_object: Optional[Object] = None) -> MirrorModifier:
+def add_mirror_modifier(target: Object, mirror_object: Object | None = None) -> MirrorModifier:
     modifier = cast(MirrorModifier, target.modifiers.new(name="Mirror", type="MIRROR"))
     modifier.use_clip = True
     modifier.mirror_object = mirror_object
@@ -242,7 +243,7 @@ def is_vertex_bevel_modifier(modifier: Modifier) -> bool:
 
 
 def after_last_modifier(predicate: _ModifierPredicate) -> PlacementRule:
-    def rule(target: Object, created: Modifier) -> Optional[int]:
+    def rule(target: Object, created: Modifier) -> int | None:
         index = None
 
         for candidate_index, modifier in enumerate(target.modifiers):

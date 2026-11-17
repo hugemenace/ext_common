@@ -22,9 +22,10 @@ import bpy
 import sys
 import json
 
+from typing import Any
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Callable
+from collections.abc import Callable
 from bpy.types import Context, UIPopupMenu
 
 from . import usage_stats, registration

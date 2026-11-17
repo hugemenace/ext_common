@@ -19,7 +19,6 @@
 
 import bpy
 
-from typing import Optional
 from contextlib import contextmanager
 from collections.abc import Generator, Sequence
 from mathutils import Matrix, Quaternion, Vector
@@ -98,7 +97,7 @@ def shift_origin(obj: Object, offset: Vector) -> None:
         child.matrix_parent_inverse = translation.inverted() @ child.matrix_parent_inverse
 
 
-def _clear_animation_data(id_block: Optional[ID]) -> None:
+def _clear_animation_data(id_block: ID | None) -> None:
     if id_block and hasattr(id_block, "animation_data_clear"):
         id_block.animation_data_clear()
 
@@ -138,7 +137,7 @@ def selected_alone(context: Context, obj: Object) -> Generator[None]:
         view_layer.objects.active = active
 
 
-def aligned_matrix(matrix: Matrix, location: Vector, rotation: Optional[Quaternion] = None) -> Matrix:
+def aligned_matrix(matrix: Matrix, location: Vector, rotation: Quaternion | None = None) -> Matrix:
     _, original_rotation, scale = matrix.decompose()
 
     return Matrix.LocRotScale((location)[:], rotation or original_rotation, (scale)[:])

@@ -19,10 +19,10 @@
 
 import bmesh
 
+from typing import Any
 from mathutils import Vector
 from bpy.types import Object
 from bmesh.types import BMFace
-from typing import Any, Optional
 
 from .meshes import get_object_mesh
 from .attributes import active_domain
@@ -72,7 +72,7 @@ def selected_element_centers(obj: Object) -> list[Vector]:
     ]
 
 
-def element_plane(obj: Object, kind: str, element: Any) -> Optional[Plane]:
+def element_plane(obj: Object, kind: str, element: Any) -> Plane | None:
     if kind == "FACE":
         return plane_from_face(obj, element)
 

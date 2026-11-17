@@ -17,7 +17,7 @@
 # ~~~
 
 
-from typing import Any, Optional, cast
+from typing import Any, cast
 from bpy.types import Area, Context, RegionView3D, Screen, SpaceView3D, View3DOverlay, View3DShading
 
 
@@ -31,7 +31,7 @@ def _viewport_overlay(area: Area) -> View3DOverlay:
 
 # If an operator runs from a menu, `context.region_data` is the view that the menu was opened over, which is the
 # view a new object should align to. If there is no region data, the space's own `region_3d` is used instead.
-def viewport_region_3d(context: Context) -> Optional[RegionView3D]:
+def viewport_region_3d(context: Context) -> RegionView3D | None:
     if isinstance(context.region_data, RegionView3D):
         return context.region_data
 
@@ -87,7 +87,7 @@ def _area_key(area: Area) -> str:
     return str(list(screen.areas).index(area))
 
 
-def stashed_shading(area: Area, key: str) -> Optional[dict[str, Any]]:
+def stashed_shading(area: Area, key: str) -> dict[str, Any] | None:
     screen = cast(Screen, area.id_data)
     stash = screen.get(key)
 

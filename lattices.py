@@ -19,9 +19,9 @@
 
 import bpy
 
+from typing import Any, cast
 from mathutils import Matrix, Vector
 from collections.abc import Sequence
-from typing import Any, Optional, cast
 from bpy.types import Collection, Lattice, LatticeModifier, Modifier, Object
 
 from .objects import bounds_center, bounds_size
@@ -45,7 +45,7 @@ def get_object_lattice(obj: Object) -> Lattice:
     return obj.data
 
 
-def modifier_lattice(modifier: Modifier) -> Optional[Lattice]:
+def modifier_lattice(modifier: Modifier) -> Lattice | None:
     obj = cast(LatticeModifier, modifier).object
 
     return obj.data if obj is not None and isinstance(obj.data, Lattice) else None
@@ -103,7 +103,7 @@ def lattice_resolution(lattice: Lattice) -> tuple[int, ...]:
 
 
 def set_lattice_resolution(lattice: Lattice, resolution: Sequence[int]) -> None:
-    for field, points in zip(_RESOLUTION_FIELDS, resolution):
+    for field, points in zip(_RESOLUTION_FIELDS, resolution, strict=False):
         setattr(lattice, field, points)
 
 
@@ -112,7 +112,7 @@ def lattice_interpolation(lattice: Lattice) -> tuple[str, ...]:
 
 
 def set_lattice_interpolation(lattice: Lattice, interpolation: Sequence[str]) -> None:
-    for field, kind in zip(_INTERPOLATION_FIELDS, interpolation):
+    for field, kind in zip(_INTERPOLATION_FIELDS, interpolation, strict=False):
         setattr(lattice, field, kind)
 
 

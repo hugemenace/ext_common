@@ -70,7 +70,7 @@ def _analyse(
 ) -> set[str]:
     edge_ids: dict[tuple[int, int], int] = {}
     vert_indices, edge_indices, uvs, loop_positions, loop_offsets = [], [], [], [], [0]
-    for face, corners in zip(faces, face_uvs):
+    for face, corners in zip(faces, face_uvs, strict=True):
         for corner, vertex in enumerate(face):
             next_vertex = face[(corner + 1) % len(face)]
             key = (min(vertex, next_vertex), max(vertex, next_vertex))

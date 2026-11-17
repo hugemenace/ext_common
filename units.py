@@ -20,7 +20,6 @@
 import re
 import bpy
 
-from typing import Optional
 from bpy.types import UnitSettings
 from math import degrees, floor, log10, radians
 
@@ -84,7 +83,7 @@ _TYPED_ANGLE_FACTORS = {
 _TYPED_TERM = re.compile(r"(?P<number>\d+\.?\d*|\.\d+)(?P<unit>[^\d.]*)")
 
 
-def _scene_unit_settings() -> Optional[UnitSettings]:
+def _scene_unit_settings() -> UnitSettings | None:
     scene = bpy.context.scene
 
     return scene.unit_settings if scene is not None else None
@@ -96,7 +95,7 @@ def _scale_length() -> float:
     return settings.scale_length if settings is not None else 1.0
 
 
-def _active_length_unit() -> Optional[_LengthUnit]:
+def _active_length_unit() -> _LengthUnit | None:
     settings = _scene_unit_settings()
 
     if settings is None or settings.system == "NONE":

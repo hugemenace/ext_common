@@ -23,7 +23,7 @@ from math import cos, sin, tau
 from mathutils import Matrix, Vector
 from collections.abc import Sequence
 from mathutils.bvhtree import BVHTree
-from typing import Any, NamedTuple, Optional, cast
+from typing import Any, NamedTuple, cast
 from bmesh.types import BMEdge, BMesh, BMFace, BMVert
 from bpy.types import Context, Object, Region, RegionView3D
 from bpy_extras.view3d_utils import location_3d_to_region_2d, region_2d_to_origin_3d, region_2d_to_vector_3d
@@ -127,7 +127,7 @@ def pick_element(
     region_3d: RegionView3D,
     coord: tuple[float, float],
     scale: float,
-) -> Optional[tuple[str, Any]]:
+) -> tuple[str, Any] | None:
     matrix_inverted = obj.matrix_world.inverted()
     face = _raycast_face(pick_mesh, matrix_inverted, region, region_3d, coord)
 
@@ -150,7 +150,7 @@ def _raycast_face(
     region: Region,
     region_3d: RegionView3D,
     coord: tuple[float, float],
-) -> Optional[BMFace]:
+) -> BMFace | None:
     origin, direction = _mouse_ray_local(matrix_inverted, region, region_3d, coord)
     _, _, index, _ = pick_mesh.bvh.ray_cast(origin, direction)
 
@@ -204,7 +204,7 @@ def _nearest_element(
     region_3d: RegionView3D,
     coord: tuple[float, float],
     scale: float,
-) -> Optional[tuple[str, Any]]:
+) -> tuple[str, Any] | None:
     if not faces:
         return None
 
@@ -237,7 +237,7 @@ def _projected_verts(region: Region, region_3d: RegionView3D, obj: Object, face:
     return projections
 
 
-def _nearest_vert(projections: dict[BMVert, Vector], mouse: Vector, threshold: float) -> Optional[BMVert]:
+def _nearest_vert(projections: dict[BMVert, Vector], mouse: Vector, threshold: float) -> BMVert | None:
     best = None
     best_distance = threshold
 
@@ -256,7 +256,7 @@ def _nearest_edge(
     mouse: Vector,
     faces: Sequence[BMFace],
     threshold: float,
-) -> Optional[BMEdge]:
+) -> BMEdge | None:
     best = None
     best_distance = threshold
 

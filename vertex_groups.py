@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import bmesh
 
-from typing import Any, Optional
+from typing import Any
 from bpy.types import Object, VertexGroup
 from bmesh.types import BMesh, BMLayerItem, BMDeformVert
 
@@ -43,7 +43,7 @@ def vertex_group_names(obj: Object) -> list[str]:
     return [group.name for group in obj.vertex_groups]
 
 
-def find_vertex_group(obj: Object, name: str) -> Optional[VertexGroup]:
+def find_vertex_group(obj: Object, name: str) -> VertexGroup | None:
     return obj.vertex_groups.get(name)
 
 
@@ -109,7 +109,7 @@ def read_vertex_group_selected(obj: Object, name: str) -> list[float]:
     return [vert[layer].get(index, 0.0) for vert in bm.verts if vert.select]
 
 
-def snapshot_vertex_group(obj: Object, name: str) -> list[Optional[float]]:
+def snapshot_vertex_group(obj: Object, name: str) -> list[float | None]:
     bm = bmesh.from_edit_mesh(get_object_mesh(obj))
     layer = _deform_layer(bm)
     index = _vertex_group_index(obj, name)
@@ -117,13 +117,13 @@ def snapshot_vertex_group(obj: Object, name: str) -> list[Optional[float]]:
     return [vert[layer][index] if index in vert[layer] else None for vert in bm.verts]
 
 
-def restore_vertex_group(obj: Object, name: str, weights: list[Optional[float]]) -> None:
+def restore_vertex_group(obj: Object, name: str, weights: list[float | None]) -> None:
     mesh = get_object_mesh(obj)
     bm = bmesh.from_edit_mesh(mesh)
     layer = _deform_layer(bm)
     index = _vertex_group_index(obj, name)
 
-    for vert, weight in zip(bm.verts, weights):
+    for vert, weight in zip(bm.verts, weights, strict=False):
         if weight is None:
             if index in vert[layer]:
                 del vert[layer][index]

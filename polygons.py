@@ -21,8 +21,8 @@ from itertools import count
 from mathutils import Vector
 from math import ceil, inf, sqrt
 from heapq import heappop, heappush
+from typing import NamedTuple, cast
 from collections.abc import Sequence
-from typing import NamedTuple, Optional, cast
 
 from .planes import DEGENERATE_EPSILON, stable_tangent
 
@@ -69,7 +69,7 @@ def _build_cell(x: float, y: float, half_size: float, polygon: Sequence[Vector])
 
 # This returns the point furthest inside the polygon, which is the centre of the largest circle
 # that fits inside it. Unlike the average of the corners, this point is always inside the polygon.
-def _polygon_visual_center(polygon: Sequence[Vector]) -> Optional[Vector]:
+def _polygon_visual_center(polygon: Sequence[Vector]) -> Vector | None:
     if len(polygon) < 3:
         return None
 
@@ -213,7 +213,7 @@ def _segment_distance_squared(x: float, y: float, start: Vector, end: Vector) ->
 
 # The search works in 2D, so each corner is flattened onto two axes in
 # the plane, and the result is converted back to 3D with the same axes.
-def polygon_center_on_plane(coords: Sequence[Vector], origin: Vector, normal: Vector) -> Optional[Vector]:
+def polygon_center_on_plane(coords: Sequence[Vector], origin: Vector, normal: Vector) -> Vector | None:
     if len(coords) < 3:
         return None
 

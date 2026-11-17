@@ -22,7 +22,7 @@ import bmesh
 
 from collections import deque
 from mathutils import Matrix, Vector
-from typing import Any, Optional, Protocol, TypeVar
+from typing import Any, Protocol, TypeVar
 from bpy.types import Depsgraph, Mesh, MeshUVLoopLayer, Object
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from collections.abc import Callable, Generator, Hashable, Iterable, Sequence
@@ -116,7 +116,7 @@ def linked_groups(elements: Sequence[Item], linked: Callable[[Item], Iterable[It
     return groups
 
 
-def evaluated_mesh(depsgraph: Depsgraph, obj: Object) -> Optional[Mesh]:
+def evaluated_mesh(depsgraph: Depsgraph, obj: Object) -> Mesh | None:
     data = obj.evaluated_get(depsgraph).data
 
     return data if isinstance(data, Mesh) else None
@@ -154,7 +154,7 @@ def untriangulated_names(objects: Sequence[Object], depsgraph: Depsgraph) -> lis
 
 
 # An empty name means the active UV map.
-def resolve_uv_layer(mesh: Mesh, name: str) -> Optional[MeshUVLoopLayer]:
+def resolve_uv_layer(mesh: Mesh, name: str) -> MeshUVLoopLayer | None:
     if name:
         return mesh.uv_layers.get(name)
 

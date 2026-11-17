@@ -19,8 +19,8 @@
 
 from math import atan2
 from mathutils import Vector
+from typing import NamedTuple
 from collections.abc import Sequence
-from typing import NamedTuple, Optional
 
 
 # Resolving compares every pair of edges, and an interactive tool may resolve on every change. If
@@ -118,7 +118,7 @@ def _segment_crossing(
     other_first: Vector,
     other_second: Vector,
     tolerance: float,
-) -> Optional[float]:
+) -> float | None:
     span = second - first
     other_span = other_second - other_first
     denominator = span.x * other_span.y - span.y * other_span.x
@@ -150,7 +150,7 @@ def _inside_span(parameter: float, length: float, tolerance: float) -> bool:
     return margin < parameter < 1.0 - margin
 
 
-def _point_on_segment(point: Vector, first: Vector, second: Vector, tolerance: float) -> Optional[float]:
+def _point_on_segment(point: Vector, first: Vector, second: Vector, tolerance: float) -> float | None:
     span = second - first
     length = span.length
 
@@ -360,7 +360,7 @@ def _smallest_containing_face(
     faces: list[tuple[int, ...]],
     boundary: tuple[int, ...],
     components: dict[int, int],
-) -> Optional[int]:
+) -> int | None:
     point = flat[boundary[0]]
     host = None
     smallest = 0.0
@@ -439,7 +439,7 @@ def _bridge_pair(
     hole: Sequence[int],
     known: list[tuple[int, int]],
     tolerance: float,
-) -> Optional[tuple[tuple[int, int], tuple[int, int]]]:
+) -> tuple[tuple[int, int], tuple[int, int]] | None:
     candidates = [
         (outer_index, hole_index)
         for outer_index in range(len(outer))

@@ -17,13 +17,13 @@
 # ~~~
 
 
-from typing import Optional, cast
+from typing import cast
 from mathutils import Quaternion, Vector
 
 from .planes import DEGENERATE_EPSILON
 
 
-def circumcenter(first: Vector, second: Vector, third: Vector) -> Optional[Vector]:
+def circumcenter(first: Vector, second: Vector, third: Vector) -> Vector | None:
     to_second = second - first
     to_third = third - first
     normal = cast(Vector, to_second.cross(to_third))

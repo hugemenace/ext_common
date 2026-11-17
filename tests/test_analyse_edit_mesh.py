@@ -97,7 +97,7 @@ class _Mesh:
         offsets = [0]
         loop_vert_parts: list[NDArray[np.int32]] = []
         loop_edge_parts: list[NDArray[np.int32]] = []
-        for face_vert_indices, face_edge_indices in zip(self._face_verts, self._face_edges):
+        for face_vert_indices, face_edge_indices in zip(self._face_verts, self._face_edges, strict=True):
             loop_vert_parts.append(np.array(face_vert_indices, dtype=np.int32))
             loop_edge_parts.append(np.array(face_edge_indices, dtype=np.int32))
             offsets.append(offsets[-1] + len(face_vert_indices))

@@ -21,7 +21,7 @@ import re
 import bmesh
 
 from bmesh.types import BMesh
-from typing import Any, NamedTuple, Optional
+from typing import Any, NamedTuple
 from bpy.types import Attribute, Mesh, Object
 
 from .host import Icon
@@ -82,14 +82,14 @@ _RESERVED_ATTRIBUTES = frozenset({
 _SUFFIX_PATTERN = re.compile(r"^(?P<root>.*)\.\d+$")
 
 
-def domain_for_rna(rna: str) -> Optional[Domain]:
+def domain_for_rna(rna: str) -> Domain | None:
     return next((domain for domain in DOMAINS if domain.rna == rna), None)
 
 
 # More than one mesh select mode can be active at once, so this returns the first
 # active domain, based on the order that Blender defines: vertex, edge, face.
 def active_domain() -> Domain:
-    for active, domain in zip(select_mode_flags(), DOMAINS):
+    for active, domain in zip(select_mode_flags(), DOMAINS, strict=True):
         if active:
             return domain
 
@@ -97,7 +97,7 @@ def active_domain() -> Domain:
 
 
 def is_select_mode(sequence: str) -> bool:
-    for active, domain in zip(select_mode_flags(), DOMAINS):
+    for active, domain in zip(select_mode_flags(), DOMAINS, strict=True):
         if domain.sequence == sequence:
             return active
 
@@ -214,7 +214,7 @@ def restore_attribute(obj: Object, sequence: str, name: str, data_type: str, val
     bm = bmesh.from_edit_mesh(mesh)
     layer = _layer_for(bm, sequence, name, data_type)
 
-    for element, value in zip(getattr(bm, sequence), values):
+    for element, value in zip(getattr(bm, sequence), values, strict=False):
         element[layer] = value
 
     bmesh.update_edit_mesh(mesh)

@@ -37,6 +37,6 @@ def leading_point(points: Sequence[Vector], from_view: Quaternion) -> int:
 # opposite directions, the caller reverses one of them so that both are labelled in the same direction.
 def winds_counter_clockwise(points: Sequence[Vector], from_view: Quaternion) -> bool:
     view_coords = [from_view @ point for point in points]
-    pairs = zip(view_coords, view_coords[1:] + view_coords[:1])
+    pairs = zip(view_coords, view_coords[1:] + view_coords[:1], strict=True)
 
     return sum(current.x * following.y - following.x * current.y for current, following in pairs) > 0.0

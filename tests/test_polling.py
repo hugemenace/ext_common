@@ -344,3 +344,14 @@ def test_active_among_objects_needs_another_object_in_the_view_layer(messages: l
     assert not polling.poll_with_message(OPERATOR, alone, *polling.ACTIVE_AMONG_OBJECTS)
     assert polling.poll_with_message(OPERATOR, shared, *polling.ACTIVE_AMONG_OBJECTS)
     assert messages == ["The view layer has only one object"]
+
+
+def test_the_native_checks_read_whether_the_module_loaded_each_time_they_poll(messages: list[str]) -> None:
+    loaded = [False]
+    host: Any = SimpleNamespace(name="Probe")
+    checks = polling.native_checks(host, lambda: loaded[0])
+
+    assert not polling.poll_with_message(OPERATOR, make_context(), *checks)
+    loaded[0] = True
+    assert polling.poll_with_message(OPERATOR, make_context(), *checks)
+    assert messages == ["Probe's native module is not loaded. Restart Blender"]

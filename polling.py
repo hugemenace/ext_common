@@ -25,6 +25,8 @@ from collections.abc import Callable, Sequence
 if TYPE_CHECKING:
     from bpy.types import Context, Object, Operator
 
+    from .host import Host
+
 
 # A check pairs a predicate with the message shown if the predicate fails. A predicate is either a callable that
 # takes the context, or a tuple of a callable and the arguments that follow the context. A message is either
@@ -33,6 +35,8 @@ Predicate = Callable[["Context"], bool] | tuple[Callable[..., bool], *tuple[Any,
 Message = str | Callable[["Context"], str]
 Check = tuple[Predicate, Message]
 MeshSelectMode = Literal["VERTEX", "EDGE", "FACE"]
+
+NATIVE_NOT_LOADED = "{name}'s native module is not loaded. Restart Blender"
 
 
 # UV editing has no mode of its own in Blender. It is edit mesh mode in an Image Editor set to UV mode.
@@ -286,6 +290,10 @@ def ctx_has_target_object(context: Context, object_type: str | None = None) -> b
     return target is not None and (object_type is None or target.type == object_type)
 
 
+def ctx_native_is_loaded(context: Context, is_loaded: Callable[[], bool]) -> bool:
+    return is_loaded()
+
+
 # These functions are called after a poll's checks have passed, so each value is known to exist.
 def ctx_active_object(context: Context) -> Object:
     assert context.active_object is not None
@@ -335,6 +343,12 @@ def poll_with_message(cls: type[Operator], context: Context, *checks: Check) -> 
             return False
 
     return True
+
+
+# The extension's native group sets whether its module loaded when it
+# registers, so `is_loaded` reads that value each time the poll runs.
+def native_checks(host: Host, is_loaded: Callable[[], bool]) -> tuple[Check, ...]:
+    return (((ctx_native_is_loaded, is_loaded), NATIVE_NOT_LOADED.format(name=host.name)),)
 
 
 def _mesh_select_mode(context: Context) -> tuple[bool, bool, bool]:

@@ -4,7 +4,7 @@ name = "extension-common-test-module"
 version = "0.1.0"
 edition = "2024"
 
-# The analysers are only built into an add-on's native module, so this module holds them for this repository's tests.
+# The analysers are only built into an extension's native module, so this module holds them for this repository's tests.
 [lib]
 name = "_native"
 # `rlib` is built beside `cdylib` so that `cargo test` can link its test harness against the crate.

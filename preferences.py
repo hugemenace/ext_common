@@ -70,7 +70,7 @@ class Choice(NamedTuple):
     default: str
 
 
-# Blender stores an add-on's preferences under its package name,
+# Blender stores an extension's preferences under its package name,
 # which is also the `bl_idname` that its preferences class must use.
 def get_preferences(kind: type[Preferences]) -> Preferences:
     blender = bpy.context.preferences

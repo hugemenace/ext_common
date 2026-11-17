@@ -108,7 +108,8 @@ class PreferenceStore:
         data[SECTION] = {prop.identifier: _plain(getattr(preferences, prop.identifier)) for prop in _saved(preferences)}
         self._write(data)
 
-    # Each saved property is rebuilt with an update callback that runs the add-on's own callback, then schedules a save.
+    # Each saved property is rebuilt with an update callback that
+    # runs the extension's own callback, then schedules a save.
     def _chained(self, annotation: DeferredProperty) -> DeferredProperty:
         if getattr(annotation, "function", None) not in SAVED_PROPERTIES:
             return annotation
@@ -286,7 +287,7 @@ def _renamed_items(value: Any, previous: PreviousName | None) -> Any:
     return previous.items.get(value, value)
 
 
-# Blender 5.0 moved the stored values of the add-on's properties
+# Blender 5.0 moved the stored values of the extension's properties
 # from its ID properties into `bl_system_properties_get()`.
 def _raw_properties(preferences: AddonPreferences) -> Any:
     if hasattr(preferences, "bl_system_properties_get"):

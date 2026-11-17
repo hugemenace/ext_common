@@ -232,7 +232,7 @@ def test_an_update_without_an_estimate_shows_no_time_remaining() -> None:
     assert status.line() == "Packing · 00:10 elapsed"
 
 
-# A stand-in for a subclass that an add-on registers, with the job's state set by the test.
+# A stand-in for a subclass that an extension registers, with the job's state set by the test.
 class Watch(operators.JobWatch):
     job_type = "OBJECT_BAKE"
     running = True

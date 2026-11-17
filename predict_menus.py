@@ -142,7 +142,7 @@ class SimpleMenuBase(bpy.types.Menu):
                     self._draw_operator(context, layout, data)
 
 
-# The add-on sets `groups` to its operator tables and `mode_config` to each mode's predictors
+# The extension sets `groups` to its operator tables and `mode_config` to each mode's predictors
 # and submenus, and overrides `_settings` to build the settings from its preferences.
 class PredictMenuBase(SimpleMenuBase):
     groups: list[OperatorTable] = []

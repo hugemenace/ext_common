@@ -85,7 +85,7 @@ def exports(module: ModuleType) -> dict[str, Any]:
     return {name: getattr(module, name) for name in names}
 
 
-# The add-on's native package passes its `globals()`, so the binary's exports become attributes
+# The extension's native package passes its `globals()`, so the binary's exports become attributes
 # of that package. The typed stubs under `TYPE_CHECKING` in the package describe those exports.
 def load_into(namespace: dict[str, Any]) -> bool:
     try:

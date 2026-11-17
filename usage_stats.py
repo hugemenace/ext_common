@@ -61,7 +61,7 @@ def _on_toggle(preferences: AddonPreferences, context: Context) -> None:
         _state.clear()
 
 
-# An add-on's preferences class inherits this to offer the setting, and nothing is counted or sent without it.
+# An extension's preferences class inherits this to offer the setting, and nothing is counted or sent without it.
 class UsageStatsPreferences:
     send_usage_stats: BoolProperty(
         name="Send anonymous usage stats", description=DESCRIPTION, default=True, update=_on_toggle,
@@ -96,8 +96,8 @@ def stop() -> None:
     _state = None
 
 
-# An add-on's own operator that opens one of its menus calls this, and opts out of being counted
-# itself. The operator takes any menu's name, so a menu the add-on does not register is not counted.
+# An extension's own operator that opens one of its menus calls this, and opts out of being counted
+# itself. The operator takes any menu's name, so a menu the extension does not register is not counted.
 def count_menu(name: str) -> None:
     if _state is not None and _counting() and _is_own_menu(name):
         _state.add(name)

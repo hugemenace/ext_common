@@ -133,7 +133,7 @@ def sidebar_tab(host: Host) -> str:
     return host.name
 
 
-# This is the update callback for a setting that only takes effect when the add-on registers.
+# This is the update callback for a setting that only takes effect when the extension registers.
 def require_reload(preferences: AddonPreferences, context: Context) -> None:
     bootstrap.request_reload()
 
@@ -142,8 +142,8 @@ def draw_preferences(preferences: AddonPreferences, host: Host, tabs: Sequence[T
     layout = preferences.layout
     assert layout is not None
 
-    # If a restart is pending, the settings are hidden, because
-    # most of the add-on is not registered until Blender restarts.
+    # If a restart is pending, the settings are hidden, because most
+    # of the extension is not registered until Blender restarts.
     if bootstrap.restart_pending():
         _draw_hint(layout, "ERROR", RESTART_MESSAGE, QUIT)
 
@@ -206,8 +206,8 @@ def draw_about(layout: UILayout, host: Host) -> None:
         footer.label(text=line)
 
 
-# Draws whether the add-on's native group loaded its binary, and if not, the binary it expected, so
-# a user can report what is missing. `unavailable` ends the message, such as "predictions are
+# Draws whether the extension's native group loaded its binary, and if not, the binary it expected,
+# so a user can report what is missing. `unavailable` ends the message, such as "predictions are
 # disabled". The native group must export `NATIVE_AVAILABLE`, and its binary a `version()` function.
 def draw_native_state(layout: UILayout, host: Host, native: ModuleType, unavailable: str) -> None:
     if native.NATIVE_AVAILABLE:

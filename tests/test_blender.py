@@ -89,7 +89,7 @@ def rounded(vector):
 needs_blender = pytest.mark.skipif(not BLENDERS, reason="BLENDER_MIN and BLENDER_LATEST aren't set")
 
 
-# The probe carries this repository as its `common` package, as every add-on does.
+# The probe carries this repository as its `common` package, as every extension does.
 def build_probe(directory: Path) -> Path:
     archive = directory / f"{EXTENSION_ID}.zip"
 
@@ -689,7 +689,7 @@ def report(label):
 other = WINDOW_MANAGER.keyconfigs.addon.keymaps["Object Mode"].keymap_items.new("wm.call_menu", "F8", "PRESS")
 other.properties.name = "VIEW3D_MT_add"
 report("ENABLED")
-# In Blender 4.5, disabling the add-on loses the user's changes to bindings of the add-on's own operators, so this
+# In Blender 4.5, disabling the extension loses the user's changes to bindings of the extension's own operators, so this
 # edits the binding of a built-in operator instead.
 edited = keymaps.user_keymap_item(BINDINGS[1])
 edited.type = "F9"
@@ -2186,7 +2186,7 @@ def counts():
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
-def test_finished_operators_and_the_add_ons_own_menus_are_counted_once(tmp_path: Path, variable: str) -> None:
+def test_finished_operators_and_the_extensions_own_menus_are_counted_once(tmp_path: Path, variable: str) -> None:
     script = USAGE + """
 begin()
 bpy.ops.wm.common_probe_count()

@@ -192,10 +192,10 @@ class ModalProgress:
 
 
 # A job that Blender runs in the background, such as `object.bake` run with `INVOKE_DEFAULT`, takes Esc
-# to stop the job, so the modal operator that started the job never receives it. Blender puts a new
-# modal handler in front of the others, so an operator invoked after the job starts receives each event
-# first. This operator notes Esc and passes every event on, so the job still stops. An add-on registers
-# a subclass with its own `bl_idname` and `job_type`, and reads `escaped` once the job has finished.
+# to stop the job, so the modal operator that started the job never receives it. Blender puts a new modal
+# handler in front of the others, so an operator invoked after the job starts receives each event first.
+# This operator notes Esc and passes every event on, so the job still stops. An extension registers a
+# subclass with its own `bl_idname` and `job_type`, and reads `escaped` once the job has finished.
 class JobWatch:
     job_type = ""
     escaped = False
@@ -238,7 +238,7 @@ def _workspace(context: Context) -> WorkSpace:
     return context.workspace
 
 
-# The stubs type every operator call as returning `None`, and they do not include add-on
+# The stubs type every operator call as returning `None`, and they do not include extension
 # operators. Running an operator by its idname gives its result a type, for either kind.
 def run_operator(idname: str, *args: Any, **properties: Any) -> OperatorResult:
     # `bpy` cannot be imported outside Blender, where this module is also tested.

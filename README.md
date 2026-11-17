@@ -2,19 +2,19 @@
 
 Shared runtime code for Huge Menace's Blender extensions
 
-Every Huge Menace add-on carries a copy of this repository as its `common/` package. It holds what the add-ons share inside Blender:
+Every Huge Menace extension carries a copy of this repository as its `common/` package. It holds what the extensions share inside Blender:
 - how they register;
 - their preferences and keymaps;
 - poll checks and error reporting;
 - loading a native module;
 - the geometry, mesh and modifier helpers behind their modelling tools.
 
-The add-ons behave the same way, and a fix here reaches all of them. It's for developers. Users get it inside each add-on and never install it themselves.
+The extensions behave the same way, and a fix here reaches all of them. It's for developers. Users get it inside each extension and never install it themselves.
 
 ## Features
 
-- **Registration:** `bootstrap` and `registration` find the add-on's module groups, register them in a fixed order, reload them so Reload Scripts picks up every change, and unwind cleanly when a group fails.
-- **Restart after an update:** an add-on with a native module is held back after an update until Blender restarts, since a loaded native module can't be replaced. The user gets a prompt to restart.
+- **Registration:** `bootstrap` and `registration` find the extension's module groups, register them in a fixed order, reload them so Reload Scripts picks up every change, and unwind cleanly when a group fails.
+- **Restart after an update:** an extension with a native module is held back after an update until Blender restarts, since a loaded native module can't be replaced. The user gets a prompt to restart.
 - **Native modules:** `native` loads the `_native-<platform>` binary built for the running platform.
 - **Preferences that survive a reinstall:** `preference_store` saves every preference to `<id>_preferences.json` in Blender's config folder and restores it after a reinstall or update, including values saved under earlier names.
 - **Preference tabs and menu titles:** `ui` draws the tabs, the About tab, and notices for a pending restart, a pending reload and a prerelease build. `ui.menu_title` gives a menu the extension's name, after a prefix if there is one, such as `Bevel · Example`, and `ui.sidebar_tab` names the extension's tab in the sidebar.
@@ -26,7 +26,7 @@ The add-ons behave the same way, and a fix here reaches all of them. It's for de
 - **Mesh data for native code:** `mesh_arrays` reads triangles, world-space positions, normals and tangents, UVs, UV pins and selection, and attributes as flat numpy arrays, ready to pass to a native module. `images` reads and writes image pixels the same way, and keeps generated images inside the .blend file.
 - **Profiling:** `profiling` times named phases of a long operation and reports the process's peak memory.
 - **Interaction:** `picking` finds the face, edge or vertex under the cursor, and `elements` gives its centre and plane. `units` shows and reads values in the scene's units, `drawing` draws viewport overlays, and `viewports` hides and restores the 3D view's overlays and shading.
-- **Helpers:** `preferences.get_preferences` returns the add-on's typed preferences, `operators.OperatorResult` types operator return values, and `host` holds the add-on's details.
+- **Helpers:** `preferences.get_preferences` returns the extension's typed preferences, `operators.OperatorResult` types operator return values, and `host` holds the extension's details.
 
 ## Requirements
 
@@ -34,11 +34,11 @@ The add-ons behave the same way, and a fix here reaches all of them. It's for de
 
 ## Using It
 
-The add-ons that use it are [ext_relay](https://github.com/hugemenace/ext_relay), [ext_select_pro](https://github.com/hugemenace/ext_select_pro) and [ext_uven](https://github.com/hugemenace/ext_uven).
+[Huge Menace's extensions](https://extensions.hugemenace.co) use it, apart from the themes, which hold no code.
 
-Each one mounts it as a submodule rather than installing it as a wheel. Blender installs every extension's wheels into one shared folder, where two add-ons on different versions would collide. Each copy imports under its own add-on, such as `bl_ext.<repository>.relay.common`, so add-ons never share its state. For the same reason it only uses relative imports, and it takes every name it shows from the `Host` record the add-on passes in.
+Each one mounts it as a submodule rather than installing it as a wheel. Blender installs every extension's wheels into one shared folder, where two extensions on different versions would collide. Each copy imports under its own extension, such as `bl_ext.<repository>.relay.common`, so extensions never share its state. For the same reason it only uses relative imports, and it takes every name it shows from the `Host` record the extension passes in.
 
-### Adding It to an Add-on
+### Adding It to an Extension
 
 1. Mount it as `common/`:
 
@@ -48,7 +48,7 @@ Each one mounts it as a submodule rather than installing it as a wheel. Blender 
 
 2. Make sure the `include` list in `ext.toml` covers `common/*.py`, so it goes into the extension zip.
 
-3. Describe the add-on and hand its `modules` package to `bootstrap` in the root `__init__.py`:
+3. Describe the extension and hand its `modules` package to `bootstrap` in the root `__init__.py`:
 
    ```python
    from . import modules
@@ -101,11 +101,11 @@ ORDER = -50
 
 Every module in a group is found automatically, and needs a `register()` and `unregister()` only if it registers something. A module registers after the modules in its group that it imports from, so nothing needs listing by hand. A group's modules are loaded only after the groups before it have registered, so a value one of them sets, such as `NATIVE_AVAILABLE`, is current wherever it's imported. A group that defines its own `register`, such as `native`, registers itself instead, and its modules are not collected.
 
-An empty file named `DEBUG` at the add-on's root makes `registration.is_debug()` true.
+An empty file named `DEBUG` at the extension's root makes `registration.is_debug()` true.
 
 ### Native Modules
 
-An add-on with a native module has a `native` group. Its `__init__.py` passes its `globals()` to `native.load_into`, which loads `_native-<platform>` from that folder, adds the binary's exports to the group, and returns whether it loaded.
+An extension with a native module has a `native` group. Its `__init__.py` passes its `globals()` to `native.load_into`, which loads `_native-<platform>` from that folder, adds the binary's exports to the group, and returns whether it loaded.
 
 After an update, a native module from the version that was running stays loaded until Blender quits. So in that same session, `bootstrap` registers only the groups up to and including `preferences`, except `native`, plus `postload`. It shows a prompt to restart and `restart_pending()` returns true until then.
 
@@ -152,13 +152,13 @@ def unregister() -> None:
 ```
 
 - **The store** registers the class, restores the saved values, and saves each change. Properties marked `SKIP_SAVE`, such as the selected tab, aren't saved. When a preference is renamed, map its new name to `PreviousName("<earlier name>")` in the store's `previous_names`, and its saved value carries over.
-- **`ui.require_reload`** marks a setting that only takes effect when the add-on registers again. Changing it shows a notice offering Reload Scripts.
+- **`ui.require_reload`** marks a setting that only takes effect when the extension registers again. Changing it shows a notice offering Reload Scripts.
 - **The About tab** shows the name and version, links to the `Host` documentation, Discord and YouTube, a box asking for support on Patreon, and the tagline, license and copyright from `blender_manifest.toml`.
-- **`get_preferences(ExamplePreferences)`** returns the preferences anywhere else in the add-on, typed as that class.
+- **`get_preferences(ExamplePreferences)`** returns the preferences anywhere else in the extension, typed as that class.
 
 ### Keymaps
 
-A table in the add-on lists its bindings:
+A table in the extension lists its bindings:
 
 ```python
 from ...common.keymaps import Mode, Binding
@@ -188,19 +188,19 @@ def unregister() -> None:
     keymaps.unregister()
 ```
 
-- **Removal:** unregistering removes exactly the items it added. A binding the user or another add-on made on the same key stays.
-- **The user's changes** are kept, since Blender stores them separately and applies them again when the add-on registers.
-- **Blender 4.5:** the exception is that switching the add-on off and on again, an update included, drops the user's changes to bindings of the add-on's own operators. A restart keeps them, and Blender 5.0 and newer keep them in every case.
+- **Removal:** unregistering removes exactly the items it added. A binding the user or another extension made on the same key stays.
+- **The user's changes** are kept, since Blender stores them separately and applies them again when the extension registers.
+- **Blender 4.5:** the exception is that switching the extension off and on again, an update included, drops the user's changes to bindings of the extension's own operators. A restart keeps them, and Blender 5.0 and newer keep them in every case.
 - **Identifying a binding:** its row in the preferences finds it by operator and operator properties, since the user can change its key. Bindings in one keymap that share both are told apart by the order they're listed in.
 - **Bindings a preference switches:** give the binding an `active` check, such as `active=lambda: not example_preferences().pie_menu`, and call `keymaps.refresh()` from the preference's update callback. A binding whose check fails is switched off, and its row is hidden.
 
 ### Updating
 
-An add-on picks up a new release by moving its `common` submodule to the release's tag. Releases within one major version keep every public name working.
+An extension picks up a new release by moving its `common` submodule to the release's tag. Releases within one major version keep every public name working.
 
 ## Reporting Issues
 
-Report bugs and request features on the [issue tracker](https://github.com/hugemenace/ext_common/issues). For a bug, include your Blender version, operating system, the add-on and its version, and the steps that cause it.
+Report bugs and request features on the [issue tracker](https://github.com/hugemenace/ext_common/issues). For a bug, include your Blender version, operating system, the extension and its version, and the steps that cause it.
 
 ## Development
 
@@ -215,7 +215,7 @@ python tooling/check.py
 - `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
 - `check.py` runs every check a release needs.
 - **Tests outside Blender:** pytest covers the modules that don't import `bpy`.
-- **Tests in Blender:** the rest are tested in Blender through a probe add-on in `tests/addon/`, which carries this repository as its `common/` package. Those tests need `BLENDER_MIN` and `BLENDER_LATEST` set to Blender 4.5.0 and the latest release, and are skipped without them.
+- **Tests in Blender:** the rest are tested in Blender through a probe extension in `tests/addon/`, which carries this repository as its `common/` package. Those tests need `BLENDER_MIN` and `BLENDER_LATEST` set to Blender 4.5.0 and the latest release, and are skipped without them.
 
 ## Contributing
 

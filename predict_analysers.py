@@ -20,8 +20,8 @@
 from typing import TYPE_CHECKING
 
 
-# The analysers in `crate`, which `register` adds to an add-on's native module. They only exist in that module,
-# so these declarations give them types for the add-on's own stubs to import, and have no runtime definition.
+# The analysers in `crate`, which `register` adds to an extension's native module. They only exist in that module,
+# so these declarations give them types for the extension's own stubs to import, and have no runtime definition.
 if TYPE_CHECKING:
     import numpy as np
 

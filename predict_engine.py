@@ -98,7 +98,7 @@ class PredictorBase:
             self.tokens.append(token_name.upper())
 
 
-# The add-on builds these from its preferences each time a menu is drawn. `limits` is the most elements each mode
+# The extension builds these from its preferences each time a menu is drawn. `limits` is the most elements each mode
 # can have before its predictions are skipped, used when `automatic_limits` is off. `max_time` is in milliseconds.
 @dataclass(frozen=True)
 class PredictionSettings:

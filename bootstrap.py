@@ -40,7 +40,7 @@ VERSION_KEY = "version"
 HASH_KEY = "hash"
 PROCESS_KEY = "process"
 
-# The popup is opened from a timer so that Blender has finished enabling the add-on first.
+# The popup is opened from a timer so that Blender has finished enabling the extension first.
 POPUP_DELAY = 0.1
 
 _registered: list[ModuleType] = []
@@ -61,7 +61,7 @@ def restart_pending() -> bool:
     return _restart_pending
 
 
-# A setting that only takes effect when the add-on registers calls
+# A setting that only takes effect when the extension registers calls
 # this to request a reload. The next `register` clears the request.
 def request_reload() -> None:
     global _reload_pending
@@ -95,7 +95,7 @@ def register(host: Host, modules: ModuleType) -> None:
     registration.register_groups(groups)
     _registered[:] = groups
 
-    # Until Blender restarts, most of the add-on's operators are not registered, so nothing is counted.
+    # Until Blender restarts, most of the extension's operators are not registered, so nothing is counted.
     if not _restart_pending:
         usage_stats.start(host)
 
@@ -115,8 +115,8 @@ def _path() -> Path:
 
 
 # A native module stays loaded until Blender quits, so a different version of the
-# add-on cannot load its own native module until Blender restarts. The file records the
-# version that last registered all of its groups, and the process it registered in.
+# extension cannot load its own native module until Blender restarts. The file records
+# the version that last registered all of its groups, and the process it registered in.
 def _needs_restart(metadata: Metadata) -> bool:
     path = _path()
     recorded = _read(path)
@@ -131,7 +131,7 @@ def _needs_restart(metadata: Metadata) -> bool:
 
 
 # Until Blender restarts, only the groups up to `preferences` are registered, plus `postload` so that the user's changes
-# to the add-on's keymaps are not lost. The native group is left out, because loading it is what needs the restart.
+# to the extension's keymaps are not lost. The native group is left out, because loading it is what needs the restart.
 def _restart_groups(groups: list[ModuleType]) -> list[ModuleType]:
     names = [_name(group) for group in groups]
     end = names.index(PREFERENCES_GROUP) + 1 if PREFERENCES_GROUP in names else 0
@@ -156,9 +156,9 @@ def _ask_for_restart(host: Host) -> None:
     _open_popup(host, draw)
 
 
-# Blender loads the copy of an extension from each repository as its own module, so an add-on installed from two
+# Blender loads the copy of an extension from each repository as its own module, so an extension installed from two
 # repositories is enabled twice. Both copies register the same class names, so a copy registers nothing if another
-# copy has already registered. Blender sets `__addon_enabled__` on an add-on's module once its `register` returns.
+# copy has already registered. Blender sets `__addon_enabled__` on an extension's module once its `register` returns.
 def _other_copy() -> str | None:
     own = package()
 

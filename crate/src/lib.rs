@@ -21,7 +21,7 @@ pub mod quad_loop;
 
 use pyo3::prelude::*;
 
-// The analysers are added to the add-on's own native module, so its predictors find them beside its other classes.
+// The analysers are added to the extension's own native module, so its predictors find them beside its other classes.
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<predict::obj_analysis::ObjectAnalyser>()?;
     module.add_function(wrap_pyfunction!(predict::obj_analysis::strip_common_affixes, module)?)?;

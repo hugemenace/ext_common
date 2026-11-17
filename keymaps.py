@@ -69,8 +69,8 @@ class Binding(NamedTuple):
     active: Callable[[], bool] | None = None
 
 
-# The registered items are kept so that `unregister` removes only those,
-# and never a binding that the user or another add-on made on the same key.
+# The registered items are kept so that `unregister` removes only those, and
+# never a binding that the user or another extension made on the same key.
 _registered: list[tuple[Binding, KeyMap, KeyMapItem]] = []
 
 
@@ -97,9 +97,10 @@ def register(bindings: Sequence[Binding]) -> None:
         _registered.append((binding, keymap, keymap_item))
 
 
-# Blender stores the user's changes to a binding separately from the registered item, and applies them again when the
-# item is registered again, so removing the item does not lose them. In Blender 4.5, disabling and enabling the
-# add-on, including for an update, loses the changes to bindings of the add-on's own operators. A restart keeps them.
+# Blender stores the user's changes to a binding separately from the registered item, and
+# applies them again when the item is registered again, so removing the item does not lose
+# them. In Blender 4.5, disabling and enabling the extension, including for an update,
+# loses the changes to bindings of the extension's own operators. A restart keeps them.
 def unregister() -> None:
     for _binding, keymap, keymap_item in reversed(_registered):
         keymap.keymap_items.remove(keymap_item)
@@ -107,7 +108,7 @@ def unregister() -> None:
     _registered.clear()
 
 
-# Blender passes a change to an add-on item's `active` on to the user keyconfig's copy of it.
+# Blender passes a change to the `active` of an item in the add-on keyconfig on to the user keyconfig's copy of it.
 def refresh() -> None:
     for binding, _keymap, keymap_item in _registered:
         keymap_item.active = _is_active(binding)
@@ -129,7 +130,7 @@ def user_keymap_item(binding: Binding) -> KeyMapItem | None:
     if binding not in shared:
         return copies[0] if copies else None
 
-    # Blender puts the add-on's items at the start of the user keymap, ahead of Blender's
+    # Blender puts the extension's items at the start of the user keymap, ahead of Blender's
     # own items and the user's, and in the reverse of the order they were registered in.
     ours = copies[: len(shared)][::-1]
     position = shared.index(binding)

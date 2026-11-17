@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from .predict_analysers import EditMeshAnalyser
 
 
-# The analyser comes from the add-on's native module, because `common` has none of its own.
+# The analyser comes from the extension's native module, because `common` has none of its own.
 def analyse_edit_mesh(analyser: "EditMeshAnalyser", context: Context, bm: BMesh) -> list[str]:
     mesh = bpy.data.meshes.new("_predict_tmp")
     bm.to_mesh(mesh)

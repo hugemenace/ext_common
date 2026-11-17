@@ -154,8 +154,8 @@ def register_groups(groups: Sequence[ModuleType]) -> None:
     loaded = set(sys.modules)
     registered: list[ModuleType] = []
 
-    # The add-on cannot work with only some of its groups loaded, so registration stops if any one fails. Every
-    # group registered before it is then unregistered, and the error is raised again for Blender to report.
+    # The extension cannot work with only some of its groups loaded, so registration stops if any one fails.
+    # Every group registered before it is then unregistered, and the error is raised again for Blender to report.
     for group in groups:
         try:
             importlib.reload(group)
@@ -213,7 +213,7 @@ def _registers_itself(group: ModuleType) -> bool:
 
 
 # A module that was loaded before this registration began is reloaded, so that the changes on disk are picked up
-# after Reload Scripts or when the add-on is enabled again. Any other module is imported, which runs it once.
+# after Reload Scripts or when the extension is enabled again. Any other module is imported, which runs it once.
 def _load_registerables(group: ModuleType, loaded: set[str]) -> tuple[ModuleType, ...]:
     names = [module_info.name for module_info in pkgutil.iter_modules(group.__path__) if not module_info.ispkg]
     files = {name: _module_file(f"{group.__name__}.{name}") for name in names}

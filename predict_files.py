@@ -47,7 +47,7 @@ OPTIONAL_FIELDS: dict[str, type] = {
 }
 
 
-# Idnames and token names that an earlier version of the add-on wrote, mapped to the current ones.
+# Idnames and token names that an earlier version of the extension wrote, mapped to the current ones.
 class Renames(NamedTuple):
     operators: dict[str, str] = {}
     tokens: dict[str, str] = {}

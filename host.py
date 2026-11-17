@@ -32,8 +32,8 @@ if TYPE_CHECKING:
 else:
     Icon = str
 
-# Extensions load as `bl_ext.<repository>.<id>`, so the add-on's package is the first three
-# parts of any module path inside it, however deeply this copy is nested in the add-on.
+# Extensions load as `bl_ext.<repository>.<id>`, so the extension's package is the first three
+# parts of any module path inside it, however deeply this copy is nested in the extension.
 EXTENSION_ROOT = "bl_ext"
 EXTENSION_PACKAGE_DEPTH = 3
 

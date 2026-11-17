@@ -17,7 +17,7 @@
 # ~~~
 
 
-import ast
+import re
 import sys
 import pkgutil
 import importlib
@@ -31,6 +31,12 @@ from . import host
 
 DEBUG_FILE = "DEBUG"
 DEFAULT_ORDER = 0
+
+# A `from . import` can list its names in brackets over several lines, so its names are read up to the closing bracket.
+SIBLING_IMPORT = re.compile(
+    r"^[ \t]*from[ \t]+\.(?P<module>\w*)[ \t]+import[ \t]+(?P<names>\([^)]*\)|.*)", re.MULTILINE,
+)
+COMMENT = re.compile(r"#.*")
 
 
 def is_debug() -> bool:
@@ -61,25 +67,24 @@ def discover_registerables(package_path: Iterable[str], package_name: str) -> li
     return sort_by_sibling_imports(registerables)
 
 
+# A matching line inside a string is counted as an import too, which can only add a constraint to the order.
 def sibling_imports(module: ModuleType, sibling_names: Iterable[str]) -> set[str]:
     assert module.__file__ is not None
 
     with open(module.__file__, encoding="utf-8") as source:
-        tree = ast.parse(source.read())
+        text = source.read()
 
-    siblings = set(sibling_names)
     imports: set[str] = set()
 
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.ImportFrom) or node.level != 1:
+    for match in SIBLING_IMPORT.finditer(text):
+        if match.group("module"):
+            imports.add(match.group("module"))
             continue
 
-        if node.module in siblings:
-            imports.add(node.module)
-        elif node.module is None:
-            imports.update(alias.name for alias in node.names if alias.name in siblings)
+        for alias in COMMENT.sub("", match.group("names")).strip("()").split(","):
+            imports.update(alias.split()[:1])
 
-    return imports
+    return imports & set(sibling_names)
 
 
 # Each module is placed after the siblings it imports from, so that a

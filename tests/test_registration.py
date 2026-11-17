@@ -164,6 +164,28 @@ def test_registerables_follow_the_siblings_they_import(tmp_path: Path, events: l
     ]
 
 
+def test_sibling_imports_reads_bracketed_names_and_ignores_other_packages(
+    tmp_path: Path, events: list[tuple[str, str]]
+) -> None:
+    write_package(tmp_path, {
+        "forms/__init__.py": "",
+        "forms/alpha.py": "from . import (\n    bravo as renamed,  # a comment\n    charlie,\n)\n",
+        "forms/bravo.py": "def value() -> None:\n    from . import delta\n",
+        "forms/charlie.py": (
+            "def value() -> None:\n"
+            "    from .. import delta\n    from .delta.inner import VALUE\n    from .missing import VALUE\n"
+        ),
+        "forms/delta.py": "",
+    })
+    siblings = ["alpha", "bravo", "charlie", "delta"]
+
+    imports = {
+        name: registration.sibling_imports(importlib.import_module(f"forms.{name}"), siblings) for name in siblings
+    }
+
+    assert imports == {"alpha": {"bravo", "charlie"}, "bravo": {"delta"}, "charlie": set(), "delta": set()}
+
+
 def test_an_import_cycle_falls_back_to_alphabetical_order(tmp_path: Path, events: list[tuple[str, str]]) -> None:
     write_package(tmp_path, {
         "cycle/__init__.py": "",

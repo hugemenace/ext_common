@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.0 — 2026-11-18
+
+### Features
+
+- Add app_handlers, which adds a handler to one of Blender's handler lists once
+
 ## 1.21.0 — 2026-11-17
 
 ### Features

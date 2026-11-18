@@ -55,6 +55,7 @@ ext_common/
 │                         linked groups of elements, temporary evaluated meshes, UV maps, edit-mode selections,
 │                         clearing edge marks
 ├── caches.py             ObjectCache, a value built from an object's geometry, dropped when the geometry changes
+├── app_handlers.py       adds a handler to one of Blender's handler lists once, and removes it if it is there
 ├── predict_tokens.py     token names and their families, and the GLOBAL tokens for the mode and how predictions ran
 ├── predict_tables.py     operator table entries, version patches, and matching and sorting entries against tokens
 ├── predict_files.py      custom prediction files: writing and verifying them, and merging them into a table
@@ -112,7 +113,7 @@ ext_common/
 
 ## Testing
 
-- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators`, `polling`, `caches`, `profiling`, `usage_state`, and every `predict_` module but `predict_menus` and `predict_edit_mesh`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
+- **pytest without Blender** covers the modules with no runtime `bpy` import: `host`, `registration`, `native`, `operators`, `polling`, `caches`, `app_handlers`, `profiling`, `usage_state`, and every `predict_` module but `predict_menus` and `predict_edit_mesh`. `fake-bpy-module` installs stubs only, so `bpy` can't be imported under pytest. Keep `bpy` out of these modules, or behind `if TYPE_CHECKING:`, and test them with fakes and monkeypatching (`host.package`, a fake context).
   - A class that Blender registers, or a mixin for one, can't name those types in its class annotations, even with `from __future__ import annotations`. Blender resolves the annotations while registering, and prints a traceback for a name it can't find. Declare such an attribute's type in an `if TYPE_CHECKING:` block in the class, as `ModalProgress` does.
 - **The Blender tests** in `test_blender.py` cover the rest.
   - `run_probe` zips `tests/addon/` with this repository's modules as its `common/`, installs it into a throwaway profile, enables it, and runs a script in the background.

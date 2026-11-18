@@ -240,6 +240,8 @@ class PredictMenuBase(SimpleMenuBase):
     def _draw_predictions(self, predictions: list[Prediction], settings: PredictionSettings, drawn: bool) -> None:
         assert self.layout is not None
 
+        # Entries can come from a user's custom prediction file, so an entry that
+        # fails to draw is left out, and the rest of the menu is still drawn.
         last_group = None
         for prediction in predictions:
             try:
@@ -260,7 +262,7 @@ class PredictMenuBase(SimpleMenuBase):
                     })
                 else:
                     self._draw_prediction(self.layout, prediction)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 continue
 
     def _draw_prediction(self, layout: UILayout, prediction: OperatorEntry) -> None:

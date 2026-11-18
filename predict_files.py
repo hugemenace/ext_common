@@ -315,7 +315,7 @@ def verify(base_operators: OperatorTable, filepath: str, version: int | None = N
         return "Predictions config file is malformed and cannot be decoded"
     except FileNotFoundError:
         return "Predictions config file not found"
-    except Exception as error:
+    except (OSError, ValueError) as error:
         return f"Error reading predictions config file: {str(error)}"
 
     if not isinstance(user_config, dict):

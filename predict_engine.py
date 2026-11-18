@@ -279,12 +279,14 @@ def run(
     marker = cache_marker(context)
     stale = [predictor for predictor in available if predict_cache.is_stale(mode, predictor, context.object, marker)]
 
+    # The predictors run while a menu draws, so if one fails, its
+    # error is printed and the menu is drawn without predictions.
     if stale:
         try:
             start = time.perf_counter()
             _run_predictors(context, mode, stale, marker)
             elapsed = (time.perf_counter() - start) * 1000
-        except Exception:
+        except Exception:  # noqa: BLE001
             traceback.print_exc()
 
             return PredictionRun(None, False, True)

@@ -174,7 +174,7 @@ def unregister_groups(groups: Sequence[ModuleType]) -> None:
     for group in reversed(groups):
         try:
             _unregister_group(group)
-        except Exception:
+        except Exception:  # noqa: BLE001
             host.log(f"Failed to unregister {group.__name__}")
             traceback.print_exc()
 

@@ -80,7 +80,7 @@ def reports_errors(host: Host, clean_up: CleanUp | None = None) -> Callable[[Met
         def run(operator: Any, context: Context, *arguments: Any) -> OperatorResult:
             try:
                 return method(operator, context, *arguments)
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001
                 if clean_up is not None:
                     _clean_up(clean_up, operator, context)
 
@@ -106,5 +106,5 @@ def reports_errors(host: Host, clean_up: CleanUp | None = None) -> Callable[[Met
 def _clean_up(clean_up: CleanUp, operator: Any, context: Context) -> None:
     try:
         clean_up(operator, context)
-    except Exception:
+    except Exception:  # noqa: BLE001
         traceback.print_exc()

@@ -207,12 +207,13 @@ Report bugs and request features on the [issue tracker](https://github.com/hugem
 ```
 git clone --recursive https://github.com/hugemenace/ext_common.git
 cd ext_common
+python tooling/bootstrap.py
 python tooling/bootstrap.py --hook
 python tooling/check.py
 ```
 
 - `--recursive` checks out the `tooling/` submodule, the shared tooling. In a clone made without it, run `git submodule update --init`.
-- `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
+- `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies. Then `--hook` installs git hooks that check the formatting of the staged files and the commit message before each commit.
 - `check.py` runs every check a release needs.
 - **Tests outside Blender:** pytest covers the modules that don't import `bpy`.
 - **Tests in Blender:** the rest are tested in Blender through a probe extension in `tests/addon/`, which carries this repository as its `common/` package. Those tests need `BLENDER_MIN` and `BLENDER_LATEST` set to Blender 4.5.0 and the latest release, and are skipped without them.

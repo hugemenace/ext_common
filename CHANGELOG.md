@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.1 — 2026-11-23
+
+### Bug Fixes
+
+- Keep the fields a custom prediction file leaves out, and give new entries their defaults
+
 ## 1.22.0 — 2026-11-18
 
 ### Features

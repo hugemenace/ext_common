@@ -21,10 +21,10 @@ import os
 import copy
 import json
 
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from . import host
-from .predict_tables import OperatorTable
+from .predict_tables import OperatorEntry, OperatorTable, OperatorChanges, make_operator_entry
 
 
 VALID_PARAMETER_TYPES = {"str", "int", "float", "bool", "list", "set", "tuple"}
@@ -129,6 +129,14 @@ def write(base_operators: OperatorTable, filepath: str, version: int = 1) -> Non
         json.dump(config_dict, file, indent=2)
 
 
+# A new entry takes the same defaults as the built-in entries for each field the file leaves out.
+def _new_entry(operator_data: dict[str, Any]) -> OperatorEntry:
+    entry = make_operator_entry(operator_data["operator"], operator_data["text"], "NONE", operator_data["score"])
+    entry.update(cast(OperatorChanges, operator_data))
+
+    return entry
+
+
 def merge(operators: OperatorTable, user_config: dict[str, Any], renames: Renames = Renames()) -> None:
     for mode, operator_sets in user_config.items():
         if mode in RESERVED_KEYS:
@@ -147,7 +155,7 @@ def merge(operators: OperatorTable, user_config: dict[str, Any], renames: Rename
                     operator_data["match_tokens"] = _renamed_match_tokens(operator_data["match_tokens"], renames.tokens)
                 entry = operators[mode][operator_set].get(operator_id)
                 if entry is None:
-                    operators[mode][operator_set][operator_id] = operator_data
+                    operators[mode][operator_set][operator_id] = _new_entry(operator_data)
                 else:
                     entry.update(operator_data)
 
@@ -186,7 +194,8 @@ def load(
                 continue
             for file_entries in operator_sets.values():
                 for operator_data in file_entries.values():
-                    if operator_data is None:
+                    # If an entry in the file has no `params`, the entry in the table keeps its current settings.
+                    if operator_data is None or "params" not in operator_data:
                         continue
                     deserialized_params: dict[str, Any] = {}
                     for key, value in operator_data.get("params", {}).items():
@@ -229,7 +238,9 @@ def _verify_entry(
         return f"Predictions config file contains an invalid operator data type: [{where}] (requires OBJECT)"
 
     operator_data: dict[Any, Any] = data
-    is_new_entry = operator_set not in mode_config or operator_id not in mode_config.get(operator_set, {})
+    # A variant that the running version of Blender does not have is
+    # `None` in the table, so the file has to give the whole entry.
+    is_new_entry = mode_config.get(operator_set, {}).get(operator_id) is None
 
     if is_new_entry:
         for field in REQUIRED_FIELDS:

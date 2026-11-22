@@ -41,6 +41,7 @@ def table() -> OperatorTable:
                     "object.a", "A", "NONE", 10, params={"axis": {"X"}, "pair": (1, 2), "nested": {"flags": {"Y"}}},
                     match_tokens=["T::ONE", ("T::ONE", "T::TWO")],
                 ),
+                "REMOVED": None,
             },
         },
     }
@@ -94,8 +95,31 @@ def test_listed_files_change_or_add_to_a_copy_of_the_table(tmp_path: Path) -> No
     loaded = predict_files.load(base, listing(tmp_path, changed, rejected), version=1)
 
     assert loaded["OBJECT"]["SET"]["A"] is not None and loaded["OBJECT"]["SET"]["A"]["score"] == 90
-    assert loaded["OBJECT"]["SET"]["B"] == {"operator": "object.b", "text": "B", "score": 5, "params": {}}
+    assert loaded["OBJECT"]["SET"]["B"] == make_operator_entry("object.b", "B", "NONE", 5)
     assert base["OBJECT"]["SET"]["A"] is not None and base["OBJECT"]["SET"]["A"]["score"] == 10
+
+
+def test_an_entry_keeps_the_fields_a_file_leaves_out(tmp_path: Path) -> None:
+    changed = write_config(tmp_path, "changed.json", {"__VERSION__": 1, "OBJECT": {"SET": {"A": {"score": 90}}}})
+    loaded = predict_files.load(table(), listing(tmp_path, changed), version=1)
+    expected = table()["OBJECT"]["SET"]["A"]
+
+    assert expected is not None
+    assert loaded["OBJECT"]["SET"]["A"] == {**expected, "score": 90}
+
+
+def test_a_new_entry_takes_the_defaults_for_the_fields_a_file_leaves_out(tmp_path: Path) -> None:
+    added = write_config(tmp_path, "added.json", {
+        "__VERSION__": 1,
+        "OBJECT": {"NEW": {"B": {
+            "operator": "object.b", "text": "B", "score": 5, "params": {"axis": [["X"], "set"]}, "added_later": 1,
+        }}},
+    })
+    loaded = predict_files.load(table(), listing(tmp_path, added), version=1)
+
+    assert loaded["OBJECT"]["NEW"]["B"] == {
+        **make_operator_entry("object.b", "B", "NONE", 5, params={"axis": {"X"}}), "added_later": 1,
+    }
 
 
 def test_merging_maps_earlier_names_to_the_current_ones() -> None:
@@ -132,6 +156,10 @@ def test_merging_maps_earlier_names_to_the_current_ones() -> None:
         {"__VERSION__": 1, "OBJECT": {"SET": {"A": {"match_tokens": [["T::ONE", 1]]}}}},
         "Predictions config file contains invalid match_tokens nested array: "
         "[OBJECT/SET/A/MATCH_TOKENS[0]] (requires all STRING elements)",
+    ),
+    (
+        {"__VERSION__": 1, "OBJECT": {"SET": {"REMOVED": {"score": 1}}}},
+        "Predictions config file is missing a required key for new entry: [OBJECT/SET/REMOVED/OPERATOR]",
     ),
     ({"__VERSION__": 1, "OBJECT": {"SET": {"A": {"added_later": True}}}}, None),
 ])

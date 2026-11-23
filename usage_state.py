@@ -35,7 +35,8 @@ from .host import log
 
 STATE_NAME = "usage_stats.json"
 STAGING_STATE_NAME = "usage_stats_staging.json"
-VERSION_KEY = "reported_version"
+VERSIONS_KEY = "reported_versions"
+LAST_VERSION_KEY = "reported_version"
 SAVED_AT_KEY = "saved_at"
 COUNTS_KEY = "counts"
 TEMPORARY_SUFFIX = ".tmp"
@@ -79,16 +80,23 @@ class UsageState:
         self.clock = clock
         self._lock = threading.Lock()
 
-    def reported_version(self) -> str | None:
+    def reported_versions(self) -> list[str]:
         with self._lock:
-            version = self._read().get(VERSION_KEY)
+            return _reported_versions(self._read())
 
-        return version if isinstance(version, str) else None
-
-    def set_reported_version(self, version: str) -> None:
+    # Two sessions running different versions can share the file, so each version is reported once.
+    # Otherwise, each session would find the other's version in the file every hour and report its own
+    # again. Earlier releases read only `reported_version`, so it is kept as the last version reported.
+    def add_reported_version(self, version: str) -> None:
         with self._lock:
             data = self._read()
-            data[VERSION_KEY] = version
+            versions = _reported_versions(data)
+
+            if version in versions:
+                return
+
+            data[VERSIONS_KEY] = [*versions, version]
+            data[LAST_VERSION_KEY] = version
             self._write(data)
 
     def add(self, name: str) -> None:
@@ -202,6 +210,18 @@ def send_in_background(url: str, beacon: dict[str, Any], done: Callable[[Outcome
 
 def _fields(build: Build) -> dict[str, str]:
     return {"addon": build.addon, "version": build.version, "blender": build.blender, "os": build.os}
+
+
+# A file written by an earlier release has only `reported_version`, so it is read as a list of that one version.
+def _reported_versions(data: dict[str, Any]) -> list[str]:
+    versions = data.get(VERSIONS_KEY)
+
+    if isinstance(versions, list):
+        return [version for version in versions if isinstance(version, str)]
+
+    version = data.get(LAST_VERSION_KEY)
+
+    return [version] if isinstance(version, str) else []
 
 
 def _counts(data: dict[str, Any]) -> dict[str, int]:

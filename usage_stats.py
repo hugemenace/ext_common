@@ -146,15 +146,15 @@ def _build(host: Host) -> Build:
     return Build(package().rpartition(".")[2], version, blender, platform.system())
 
 
-# Counts saved by a session that ended without sending them are dropped once they are stale. If
-# the version changed, the saved counts are from the earlier version, so they are dropped too.
+# Counts saved by a session that ended without sending them are dropped once they are stale. If the running
+# version has not been reported yet, the saved counts are from an earlier version, so they are dropped too.
 def _send_at_startup() -> None:
     if _state is None:
         return None
 
     _state.drop_stale()
 
-    if _host is not None and _state.reported_version() != _build(_host).version:
+    if _host is not None and _build(_host).version not in _state.reported_versions():
         _state.clear()
 
     _send_pending()
@@ -171,9 +171,9 @@ def _send_hourly() -> float | None:
     return SEND_INTERVAL
 
 
-# The install beacon is sent until the service accepts it, so a failed send is tried again later. Counts are taken
-# out of the file while they are sent, so another Blender session cannot send them too. If the send fails, they
-# are put back, but if the service rejects them, they are dropped, because the service would reject them again.
+# Each version's install beacon is sent until the service accepts it, so a failed send is tried again later. Counts
+# are taken out of the file while they are sent, so another Blender session cannot send them too. If the send fails,
+# they are put back, but if the service rejects them, they are dropped, because the service would reject them again.
 def _send_pending() -> None:
     state, host = _state, _host
 
@@ -181,14 +181,14 @@ def _send_pending() -> None:
         return
 
     build = _build(host)
-    previous = state.reported_version()
+    reported = state.reported_versions()
 
-    if previous != build.version:
+    if build.version not in reported:
         def installed(outcome: Outcome) -> None:
             if outcome is Outcome.ACCEPTED:
-                state.set_reported_version(build.version)
+                state.add_reported_version(build.version)
 
-        _send(_endpoint(host), install_beacon(build, previous), installed)
+        _send(_endpoint(host), install_beacon(build, reported[-1] if reported else None), installed)
 
     counts = state.claim()
 

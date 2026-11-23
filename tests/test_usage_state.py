@@ -114,14 +114,44 @@ def test_counts_from_a_session_earlier_in_the_day_are_kept(tmp_path: Path) -> No
     assert usage.counts() == {"object.relay_link": 1}
 
 
-def test_clearing_keeps_the_reported_version(tmp_path: Path) -> None:
+def test_clearing_keeps_the_reported_versions(tmp_path: Path) -> None:
     usage = state(tmp_path)
-    usage.set_reported_version("1.1.0")
+    usage.add_reported_version("1.1.0")
     usage.add("object.relay_link")
     usage.clear()
 
     assert usage.counts() == {}
-    assert usage.reported_version() == "1.1.0"
+    assert usage.reported_versions() == ["1.1.0"]
+
+
+def test_each_version_is_reported_once_in_the_order_it_was_first_reported(tmp_path: Path) -> None:
+    usage = state(tmp_path)
+    usage.add_reported_version("1.0.3")
+    usage.add_reported_version("1.1.0")
+    usage.add_reported_version("1.0.3")
+
+    assert usage.reported_versions() == ["1.0.3", "1.1.0"]
+    assert state(tmp_path).reported_versions() == ["1.0.3", "1.1.0"]
+
+
+def test_a_file_with_only_the_last_reported_version_reads_as_that_version(tmp_path: Path) -> None:
+    usage = state(tmp_path)
+    usage.path.write_text('{"reported_version": "1.0.3"}', encoding="utf-8")
+
+    assert usage.reported_versions() == ["1.0.3"]
+
+    usage.add_reported_version("1.1.0")
+
+    assert usage.reported_versions() == ["1.0.3", "1.1.0"]
+
+
+def test_the_last_version_reported_is_kept_for_earlier_releases_to_read(tmp_path: Path) -> None:
+    usage = state(tmp_path)
+    usage.add_reported_version("1.1.0")
+    usage.add_reported_version("1.0.3")
+    usage.add_reported_version("1.1.0")
+
+    assert json.loads(usage.path.read_text(encoding="utf-8"))[usage_state.LAST_VERSION_KEY] == "1.0.3"
 
 
 def test_a_missing_or_damaged_file_starts_empty(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -129,7 +159,7 @@ def test_a_missing_or_damaged_file_starts_empty(tmp_path: Path, monkeypatch: pyt
     monkeypatch.setattr(usage_state, "log", messages.append)
     usage = state(tmp_path)
 
-    assert usage.reported_version() is None
+    assert usage.reported_versions() == []
     assert usage.counts() == {}
 
     usage.path.write_text("{", encoding="utf-8")
@@ -140,6 +170,14 @@ def test_a_missing_or_damaged_file_starts_empty(tmp_path: Path, monkeypatch: pyt
     usage.path.write_text('{"counts": {"object.relay_link": "3", "RELAY_MT_pie": true, "": 2}}', encoding="utf-8")
 
     assert usage.counts() == {"": 2}
+
+    usage.path.write_text('{"reported_versions": ["1.0.3", 2, null], "reported_version": 3}', encoding="utf-8")
+
+    assert usage.reported_versions() == ["1.0.3"]
+
+    usage.path.write_text('{"reported_versions": "1.0.3", "reported_version": "1.0.2"}', encoding="utf-8")
+
+    assert usage.reported_versions() == ["1.0.2"]
 
 
 def test_beacons_carry_exactly_the_documented_fields() -> None:

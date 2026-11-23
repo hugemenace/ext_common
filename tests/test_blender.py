@@ -2233,12 +2233,12 @@ print("OPENED", OPENED[-2:])
 def test_turning_the_setting_off_clears_the_counts_and_stops_counting(tmp_path: Path, variable: str) -> None:
     script = USAGE + """
 begin()
-usage_stats._state.set_reported_version("1.0.0")
+usage_stats._state.add_reported_version("1.0.0")
 bpy.ops.wm.common_probe_count()
 preferences().send_usage_stats = False
 print("SAVED", bpy.app.timers.is_registered(probe_preferences.STORE._timer))
 bpy.ops.wm.common_probe_count()
-print("OFF", counts(), usage_stats._state.reported_version())
+print("OFF", counts(), usage_stats._state.reported_versions())
 preferences().send_usage_stats = True
 bpy.ops.wm.common_probe_count()
 print("ON", counts())
@@ -2247,7 +2247,7 @@ print("ON", counts())
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "SAVED True" in completed.stdout
-    assert "OFF {} 1.0.0" in completed.stdout
+    assert "OFF {} ['1.0.0']" in completed.stdout
     assert "ON {'wm.common_probe_count': 1}" in completed.stdout
 
 
@@ -2309,25 +2309,25 @@ def test_rejected_counts_are_dropped_and_failed_counts_kept(tmp_path: Path, vari
 begin("{service.url}/extensions/v1/beacon")
 bpy.ops.wm.common_probe_count()
 usage_stats._send_pending()
-print("ACCEPTED", counts(), usage_stats._state.reported_version())
+print("ACCEPTED", counts(), usage_stats._state.reported_versions())
 
 begin("{service.url}{REJECTED_PATH}")
 bpy.ops.wm.common_probe_count()
 usage_stats._send_pending()
-print("REJECTED", counts(), usage_stats._state.reported_version())
+print("REJECTED", counts(), usage_stats._state.reported_versions())
 
 begin("{service.url}{FAILING_PATH}")
 bpy.ops.wm.common_probe_count()
 usage_stats._send_pending()
-print("FAILED", counts(), usage_stats._state.reported_version())
+print("FAILED", counts(), usage_stats._state.reported_versions())
 print("BLENDER", ".".join(str(part) for part in bpy.app.version))
 """
     completed = run_probe(os.environ[variable], tmp_path, script, online=True)
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert "ACCEPTED {} 1.0.0" in completed.stdout
-    assert "REJECTED {} 1.0.0" in completed.stdout
-    assert "FAILED {'wm.common_probe_count': 1} 1.0.0" in completed.stdout
+    assert "ACCEPTED {} ['1.0.0']" in completed.stdout
+    assert "REJECTED {} ['1.0.0']" in completed.stdout
+    assert "FAILED {'wm.common_probe_count': 1} ['1.0.0']" in completed.stdout
 
     blender = completed.stdout.split("BLENDER ", 1)[1].split()[0]
     common = {"addon": EXTENSION_ID, "version": "1.0.0", "blender": blender}
@@ -2340,17 +2340,68 @@ print("BLENDER", ".".join(str(part) for part in bpy.app.version))
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
+def test_two_versions_sharing_the_file_each_send_one_install_beacon(
+    tmp_path: Path, variable: str, service: Service,
+) -> None:
+    script = USAGE + f"""
+begin("{service.url}/extensions/v1/beacon")
+
+
+def sent(version):
+    HOST.metadata["version"] = version
+    usage_stats._send_pending()
+
+
+for version in ((1, 0, 0), (1, 1, 0), (1, 0, 0), (1, 1, 0)):
+    sent(version)
+
+print("REPORTED", usage_stats._state.reported_versions())
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script, online=True)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "REPORTED ['1.0.0', '1.1.0']" in completed.stdout
+    installs = [(beacon["previous_version"], beacon["version"]) for beacon in service.received]
+    assert installs == [(None, "1.0.0"), ("1.0.0", "1.1.0")]
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
+def test_a_file_from_an_earlier_release_keeps_its_reported_version(
+    tmp_path: Path, variable: str, service: Service,
+) -> None:
+    script = USAGE + f"""
+begin("{service.url}/extensions/v1/beacon")
+
+
+def sent(saved):
+    usage_stats._state.path.write_text(json.dumps({{"reported_version": saved}}))
+    usage_stats._send_pending()
+
+
+sent("1.0.0")
+sent("0.9.0")
+"""
+    completed = run_probe(os.environ[variable], tmp_path, script, online=True)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    installs = [(beacon["previous_version"], beacon["version"]) for beacon in service.received]
+    assert installs == [("0.9.0", "1.0.0")]
+
+
+@needs_blender
+@pytest.mark.parametrize("variable", BLENDERS)
 def test_nothing_is_sent_while_online_access_is_off(tmp_path: Path, variable: str, service: Service) -> None:
     script = USAGE + f"""
 begin("{service.url}/extensions/v1/beacon")
 bpy.ops.wm.common_probe_count()
 usage_stats._send_pending()
-print("OFFLINE", bpy.app.online_access, counts(), usage_stats._state.reported_version())
+print("OFFLINE", bpy.app.online_access, counts(), usage_stats._state.reported_versions())
 """
     completed = run_probe(os.environ[variable], tmp_path, script)
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert "OFFLINE False {'wm.common_probe_count': 1} None" in completed.stdout
+    assert "OFFLINE False {'wm.common_probe_count': 1} []" in completed.stdout
     assert service.received == []
 
 
@@ -2372,6 +2423,10 @@ def saved(version, age):
 print("RECENT", saved("1.0.0", 60))
 print("STALE", saved("1.0.0", usage_state.STALE_AFTER + 60))
 print("EARLIER VERSION", saved("0.9.0", 60))
+
+path.write_text(json.dumps({"reported_versions": ["1.0.0", "1.1.0"], "saved_at": int(time.time()), "counts": {"x": 1}}))
+usage_stats._send_at_startup()
+print("LATER VERSION REPORTED", counts())
 """
     completed = run_probe(os.environ[variable], tmp_path, script)
 
@@ -2379,3 +2434,4 @@ print("EARLIER VERSION", saved("0.9.0", 60))
     assert "RECENT {'x': 1}" in completed.stdout
     assert "STALE {}" in completed.stdout
     assert "EARLIER VERSION {}" in completed.stdout
+    assert "LATER VERSION REPORTED {'x': 1}" in completed.stdout

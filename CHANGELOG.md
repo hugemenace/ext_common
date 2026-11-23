@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.2 — 2026-11-24
+
+### Bug Fixes
+
+- Send each version's install beacon once when two Blender sessions run different versions
+
 ## 1.22.1 — 2026-11-23
 
 ### Bug Fixes

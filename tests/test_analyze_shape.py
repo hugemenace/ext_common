@@ -24,7 +24,7 @@ import numpy as np
 from typing import NamedTuple
 from collections.abc import Sequence
 
-from .predict_shared import SHAPE, MeshShapeAnalyser
+from .predict_shared import SHAPE, MeshShapeAnalyzer
 
 
 Vector = tuple[float, float, float]
@@ -62,11 +62,11 @@ def _corner_edges(mesh: Mesh, edges: list[tuple[int, int]]) -> list[int]:
 
 
 def _shape(*meshes: Mesh) -> set[str]:
-    analyser = MeshShapeAnalyser()
+    analyzer = MeshShapeAnalyzer()
 
     for mesh in meshes:
         edges = _with_face_edges(mesh)
-        analyser.add_mesh(
+        analyzer.add_mesh(
             np.array([value for position in mesh.positions for value in position], dtype=np.float32),
             np.array([index for edge in edges for index in edge], dtype=np.int32),
             np.array([vertex for face in mesh.faces for vertex in face], dtype=np.int32),
@@ -74,7 +74,7 @@ def _shape(*meshes: Mesh) -> set[str]:
             len(mesh.faces),
         )
 
-    return set(analyser.analyse())
+    return set(analyzer.analyze())
 
 
 def _rotated(positions: Sequence[Vector]) -> list[Vector]:
@@ -216,22 +216,22 @@ class TestInvalidMeshes:
             _shape(Mesh([(0, 0, 0)], edges=[(0, 1)]))
 
     def test_an_uneven_array_raises(self) -> None:
-        analyser = MeshShapeAnalyser()
+        analyzer = MeshShapeAnalyzer()
         empty = np.array([], dtype=np.int32)
 
         with pytest.raises(ValueError, match="lengths"):
-            analyser.add_mesh(np.zeros(4, dtype=np.float32), empty, empty, empty, 0)
+            analyzer.add_mesh(np.zeros(4, dtype=np.float32), empty, empty, empty, 0)
 
     def test_a_face_count_without_corners_raises(self) -> None:
-        analyser = MeshShapeAnalyser()
+        analyzer = MeshShapeAnalyzer()
         empty = np.array([], dtype=np.int32)
 
         with pytest.raises(ValueError, match="lengths"):
-            analyser.add_mesh(np.zeros(9, dtype=np.float32), empty, empty, empty, 1)
+            analyzer.add_mesh(np.zeros(9, dtype=np.float32), empty, empty, empty, 1)
 
 
 # Two vertices overlap if they are closer than 0.1 mm. The vertices are sorted into cubes of that size, so each
-# pair that crosses from one cube into a neighbouring one, along a face, an edge or a corner, is tested too.
+# pair that crosses from one cube into a neighboring one, along a face, an edge or a corner, is tested too.
 class TestOverlappingVertices:
     @staticmethod
     def _overlapping(*pairs: tuple[Vector, Vector]) -> bool:
@@ -248,7 +248,7 @@ class TestOverlappingVertices:
     def test_vertices_more_than_the_distance_apart_do_not_overlap(self) -> None:
         assert not self._overlapping(((0.3, 0.2, 0.1), (0.3002, 0.2, 0.1)))
 
-    def test_vertices_in_neighbouring_cubes_overlap(self) -> None:
+    def test_vertices_in_neighboring_cubes_overlap(self) -> None:
         assert self._overlapping(((0.000099, 0, 0), (0.000101, 0, 0)))
         assert self._overlapping(((0, 0.000099, 0.000099), (0, 0.000101, 0.000101)))
         assert self._overlapping(((0.000099, 0.000099, 0.000099), (0.000101, 0.000101, 0.000101)))

@@ -73,7 +73,7 @@ def report_error(context: Context, host: Host, error: BaseException) -> None:
 
 
 # If the operator method raises, `clean_up` runs, the error is reported through `report_error`, and
-# the operator is cancelled. Blender checks how many arguments `execute`, `invoke` and `modal` take
+# the operator is canceled. Blender checks how many arguments `execute`, `invoke` and `modal` take
 # when it registers an operator, so the wrapper takes the same arguments as the method, not `*args`.
 def reports_errors(host: Host, clean_up: CleanUp | None = None) -> Callable[[Method], Method]:
     def decorate(method: Method) -> Method:

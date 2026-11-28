@@ -25,7 +25,7 @@ use std::collections::{HashMap, HashSet};
 // The characters that separate a bone name's prefix and suffix, in the order they are tried.
 const BONE_AFFIX_SEPARATORS: [u8; 3] = *b"._-";
 
-// Floats cannot be hashed, so bone lengths are compared as whole micrometres.
+// Floats cannot be hashed, so bone lengths are compared as whole micrometers.
 const LENGTH_KEY_SCALE: f64 = 1e6;
 
 fn bone_length_key(length: f32) -> i64 {
@@ -148,8 +148,8 @@ fn bone_has_mirror_counterpart(name_lower: &str, all_names_lower: &HashSet<Strin
     false
 }
 
-// The edit and pose armature analysers both run this.
-fn analyse_bones_inner(
+// The edit and pose armature analyzers both run this.
+fn analyze_bones_inner(
     bone_names: &[String],
     bone_select: &[u8],
     bone_lengths: &[f32],
@@ -411,11 +411,11 @@ fn analyse_bones_inner(
     tokens
 }
 
-// Both analysers declare the same bone fields, instead of sharing
+// Both analyzers declare the same bone fields, instead of sharing
 // a helper type, so that each class is complete on its own.
 #[pyclass]
 #[derive(Default)]
-pub struct EditArmatureAnalyser {
+pub struct EditArmatureAnalyzer {
     bone_names: Vec<String>,
     bone_select: Vec<u8>,
     bone_lengths: Vec<f32>,
@@ -427,7 +427,7 @@ pub struct EditArmatureAnalyser {
 }
 
 #[pymethods]
-impl EditArmatureAnalyser {
+impl EditArmatureAnalyzer {
     #[new]
     fn new() -> Self {
         Self::default()
@@ -457,8 +457,8 @@ impl EditArmatureAnalyser {
         Ok(())
     }
 
-    fn analyse(&self) -> Vec<String> {
-        analyse_bones_inner(
+    fn analyze(&self) -> Vec<String> {
+        analyze_bones_inner(
             &self.bone_names,
             &self.bone_select,
             &self.bone_lengths,
@@ -471,9 +471,9 @@ impl EditArmatureAnalyser {
     }
 }
 
-// The pose analyser runs the same bone analysis, and adds tokens for the active bone's rotation and scale.
+// The pose analyzer runs the same bone analysis, and adds tokens for the active bone's rotation and scale.
 #[pyclass]
-pub struct PoseArmatureAnalyser {
+pub struct PoseArmatureAnalyzer {
     bone_names: Vec<String>,
     bone_select: Vec<u8>,
     bone_lengths: Vec<f32>,
@@ -493,7 +493,7 @@ pub struct PoseArmatureAnalyser {
     active_scale_z: f32,
 }
 
-impl Default for PoseArmatureAnalyser {
+impl Default for PoseArmatureAnalyzer {
     fn default() -> Self {
         Self {
             bone_names: Vec::new(),
@@ -517,7 +517,7 @@ impl Default for PoseArmatureAnalyser {
 }
 
 #[pymethods]
-impl PoseArmatureAnalyser {
+impl PoseArmatureAnalyzer {
     #[new]
     fn new() -> Self {
         Self::default()
@@ -569,8 +569,8 @@ impl PoseArmatureAnalyser {
         self.active_scale_z = scale_z;
     }
 
-    fn analyse(&self) -> Vec<String> {
-        let mut tokens = analyse_bones_inner(
+    fn analyze(&self) -> Vec<String> {
+        let mut tokens = analyze_bones_inner(
             &self.bone_names,
             &self.bone_select,
             &self.bone_lengths,

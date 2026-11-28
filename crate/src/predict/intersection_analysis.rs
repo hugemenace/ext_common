@@ -32,7 +32,7 @@ const MIN_FACE_CORNERS: usize = 3;
 // The most triangles in a leaf of the bounding volume tree.
 const LEAF_SIZE: usize = 4;
 // The ray that tests whether a point is inside a mesh is cast in this direction, which is unlikely to run exactly
-// along an edge or through a vertex of a modelled mesh, where a crossing could be counted twice or not at all.
+// along an edge or through a vertex of a modeled mesh, where a crossing could be counted twice or not at all.
 const RAY_DIRECTION: Vector = [0.8017837, 0.5345225, 0.2672612];
 
 type Vector = [f64; 3];
@@ -42,13 +42,13 @@ type Triangle = [Vector; 3];
 // the active mesh if their surfaces cross or touch, or if one is inside the other.
 #[pyclass]
 #[derive(Default)]
-pub struct MeshIntersectionAnalyser {
+pub struct MeshIntersectionAnalyzer {
     active: Option<Triangles>,
     meets_active: Vec<bool>,
 }
 
 #[pymethods]
-impl MeshIntersectionAnalyser {
+impl MeshIntersectionAnalyzer {
     #[new]
     fn new() -> Self {
         Self::default()
@@ -100,7 +100,7 @@ impl MeshIntersectionAnalyser {
         Ok(())
     }
 
-    fn analyse(&self) -> Vec<String> {
+    fn analyze(&self) -> Vec<String> {
         let mut tokens: Vec<String> = Vec::new();
 
         if !self.meets_active.is_empty() && self.meets_active.iter().all(|&meets| meets) {
@@ -333,7 +333,7 @@ impl BoundsTree {
         tree
     }
 
-    // Each node's items are split at the median of their centres along the longest side of the node's bounds.
+    // Each node's items are split at the median of their centers along the longest side of the node's bounds.
     fn build(&mut self, bounds: &[Bounds], start: usize, end: usize) -> usize {
         let node_bounds = self.items[start + 1..end]
             .iter()
@@ -354,10 +354,10 @@ impl BoundsTree {
         let axis = (0..3)
             .max_by(|&first, &second| extent[first].total_cmp(&extent[second]))
             .unwrap_or(0);
-        let centre = |item: &usize| bounds[*item].low[axis] + bounds[*item].high[axis];
+        let center = |item: &usize| bounds[*item].low[axis] + bounds[*item].high[axis];
         let middle = (start + end) / 2;
         self.items[start..end]
-            .select_nth_unstable_by(middle - start, |first, second| centre(first).total_cmp(&centre(second)));
+            .select_nth_unstable_by(middle - start, |first, second| center(first).total_cmp(&center(second)));
 
         let left = self.build(bounds, start, middle);
         let right = self.build(bounds, middle, end);
@@ -505,7 +505,7 @@ fn face_normal(face: &[usize], positions: &[Vector]) -> Vector {
 }
 
 // The face is projected onto the plane across its normal's largest component, then each
-// corner whose triangle with its neighbours turns the face's way and holds no other corner is
+// corner whose triangle with its neighbors turns the face's way and holds no other corner is
 // cut off. If no corner can be cut off, as on a face that crosses itself, `None` is returned.
 fn clip_ears(face: &[usize], positions: &[Vector], normal: Vector) -> Option<Vec<[usize; 3]>> {
     let dropped = (0..3).max_by(|&first, &second| normal[first].abs().total_cmp(&normal[second].abs()))?;

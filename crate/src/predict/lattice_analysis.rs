@@ -22,14 +22,14 @@ use numpy::PyReadonlyArray1;
 use pyo3::prelude::*;
 
 #[pyclass]
-pub struct EditLatticeAnalyser {
+pub struct EditLatticeAnalyzer {
     point_select: Vec<u8>,
     points_u: usize,
     points_v: usize,
     points_w: usize,
 }
 
-impl Default for EditLatticeAnalyser {
+impl Default for EditLatticeAnalyzer {
     fn default() -> Self {
         Self {
             point_select: Vec::new(),
@@ -41,7 +41,7 @@ impl Default for EditLatticeAnalyser {
 }
 
 #[pymethods]
-impl EditLatticeAnalyser {
+impl EditLatticeAnalyzer {
     #[new]
     fn new() -> Self {
         Self::default()
@@ -59,7 +59,7 @@ impl EditLatticeAnalyser {
         self.points_w = w;
     }
 
-    fn analyse(&self) -> Vec<String> {
+    fn analyze(&self) -> Vec<String> {
         let mut tokens: Vec<String> = Vec::new();
 
         let total = self.point_select.len();

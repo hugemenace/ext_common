@@ -191,7 +191,7 @@ def draw_about(layout: UILayout, host: Host) -> None:
     for line in patreon_message(host):
         message.label(text=line)
 
-    # The button is centred beside the message by a separator that fills half the difference in their heights.
+    # The button is centered beside the message by a separator that fills half the difference in their heights.
     patreon = support.column(align=True)
     patreon.separator(factor=(len(PATREON_MESSAGE) - PATREON_SCALE) / 2 / SEPARATOR_ROWS)
     button_row = patreon.row()
@@ -233,7 +233,7 @@ def draw_native_state(layout: UILayout, host: Host, native: ModuleType, unavaila
     layout.separator()
 
 
-# A setting in `inactive` has no effect because of another setting's value, so its row is greyed out.
+# A setting in `inactive` has no effect because of another setting's value, so its row is grayed out.
 def draw_settings(
     layout: UILayout, preferences: AddonPreferences, heading: str, icon: Icon, settings: Iterable[Setting],
     inactive: Container[Setting] = (),

@@ -267,7 +267,7 @@ def _prune_dangling(edges: list[tuple[int, int]]) -> list[tuple[int, int]]:
 # Each edge is walked in both directions, always turning as
 # tightly as possible, which traces the outline of every region.
 def _trace_loops(flat: list[Vector], edges: list[tuple[int, int]]) -> list[tuple[int, ...]]:
-    neighbours = _sorted_adjacency(flat, edges)
+    neighbors = _sorted_adjacency(flat, edges)
     darts = {(first, second) for first, second in edges}
     darts |= {(second, first) for first, second in edges}
     loops: list[tuple[int, ...]] = []
@@ -279,7 +279,7 @@ def _trace_loops(flat: list[Vector], edges: list[tuple[int, int]]) -> list[tuple
         while dart in darts:
             darts.remove(dart)
             loop.append(dart[0])
-            ring = neighbours[dart[1]]
+            ring = neighbors[dart[1]]
             dart = (dart[1], ring[(ring.index(dart[0]) - 1) % len(ring)])
 
         loops.append(tuple(loop))
@@ -288,30 +288,30 @@ def _trace_loops(flat: list[Vector], edges: list[tuple[int, int]]) -> list[tuple
 
 
 def _adjacency(edges: list[tuple[int, int]]) -> dict[int, list[int]]:
-    neighbours: dict[int, list[int]] = {}
+    neighbors: dict[int, list[int]] = {}
 
     for first, second in edges:
-        neighbours.setdefault(first, []).append(second)
-        neighbours.setdefault(second, []).append(first)
+        neighbors.setdefault(first, []).append(second)
+        neighbors.setdefault(second, []).append(first)
 
-    return neighbours
+    return neighbors
 
 
 def _sorted_adjacency(flat: list[Vector], edges: list[tuple[int, int]]) -> dict[int, list[int]]:
-    neighbours = _adjacency(edges)
+    neighbors = _adjacency(edges)
 
-    for vertex, ring in neighbours.items():
+    for vertex, ring in neighbors.items():
         ring.sort(key=lambda other: atan2(flat[other].y - flat[vertex].y, flat[other].x - flat[vertex].x))
 
-    return neighbours
+    return neighbors
 
 
 def _vertex_components(edges: list[tuple[int, int]]) -> dict[int, int]:
-    neighbours = _adjacency(edges)
+    neighbors = _adjacency(edges)
     components: dict[int, int] = {}
     label = 0
 
-    for start in neighbours:
+    for start in neighbors:
         if start in components:
             continue
 
@@ -319,7 +319,7 @@ def _vertex_components(edges: list[tuple[int, int]]) -> dict[int, int]:
         components[start] = label
 
         while pending:
-            for other in neighbours[pending.pop()]:
+            for other in neighbors[pending.pop()]:
                 if other not in components:
                     components[other] = label
                     pending.append(other)

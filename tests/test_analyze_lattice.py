@@ -21,7 +21,7 @@ import numpy as np
 
 from numpy.typing import NDArray
 
-from .predict_shared import EditLatticeAnalyser, LATTICE, SELECTION
+from .predict_shared import EditLatticeAnalyzer, LATTICE, SELECTION
 
 
 def _lattice(select: list[int] | None = None, points_u: int = 1, points_v: int = 1, points_w: int = 1) -> set[str]:
@@ -31,14 +31,14 @@ def _lattice(select: list[int] | None = None, points_u: int = 1, points_v: int =
 
         return np.ascontiguousarray(values, dtype=np.uint8)
 
-    analyser = EditLatticeAnalyser()
-    analyser.set_points(_array(select))
-    analyser.set_dimensions(points_u, points_v, points_w)
+    analyzer = EditLatticeAnalyzer()
+    analyzer.set_points(_array(select))
+    analyzer.set_dimensions(points_u, points_v, points_w)
 
-    return set(analyser.analyse())
+    return set(analyzer.analyze())
 
 
-class TestAnalyseEditLattice:
+class TestAnalyzeEditLattice:
     def test_empty(self) -> None:
         tokens = _lattice()
         assert tokens == {SELECTION.NONE}
@@ -95,7 +95,7 @@ class TestAnalyseEditLattice:
         assert SELECTION.SINGLE not in tokens
 
 
-class TestAnalyseEditLatticeDepth:
+class TestAnalyzeEditLatticeDepth:
     def test_no_depth(self) -> None:
         tokens = _lattice(select=[1], points_u=1, points_v=1, points_w=1)
         assert LATTICE.HAS_DEPTH_U not in tokens

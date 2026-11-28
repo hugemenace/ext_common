@@ -25,8 +25,8 @@ from collections.abc import Callable
 from numpy.typing import DTypeLike, NDArray
 
 from .predict_shared import (
-    EditUvAnalyser, ObjectAnalyser, EditMeshAnalyser, EditCurveAnalyser, EditLatticeAnalyser, EditArmatureAnalyser,
-    MeshIntersectionAnalyser,
+    EditUvAnalyzer, ObjectAnalyzer, EditMeshAnalyzer, EditCurveAnalyzer, EditLatticeAnalyzer, EditArmatureAnalyzer,
+    MeshIntersectionAnalyzer,
 )
 
 
@@ -40,18 +40,18 @@ def _array(dtype: DTypeLike) -> NDArray[Any]:
 
 
 SETTERS: dict[str, Callable[[], None]] = {
-    "objects": lambda: ObjectAnalyser().set_objects(
+    "objects": lambda: ObjectAnalyzer().set_objects(
         ["A", "B"], ["MESH", "MESH"], _view(np.int32), _array(np.float32), _array(np.float32),
         _array(np.float32), _array(np.int32), _array(np.int32),
     ),
-    "mesh": lambda: EditMeshAnalyser().set_verts(np.zeros((2, 6), dtype=np.float32)[:, :3], _array(np.uint8)),
-    "curve": lambda: EditCurveAnalyser().set_nurb_poly(_view(np.uint8)),
-    "armature": lambda: EditArmatureAnalyser().set_bones(
+    "mesh": lambda: EditMeshAnalyzer().set_verts(np.zeros((2, 6), dtype=np.float32)[:, :3], _array(np.uint8)),
+    "curve": lambda: EditCurveAnalyzer().set_nurb_poly(_view(np.uint8)),
+    "armature": lambda: EditArmatureAnalyzer().set_bones(
         ["A", "B"], _array(np.uint8), _view(np.float32), _array(np.int32), _array(np.int32), [], [], [],
     ),
-    "lattice": lambda: EditLatticeAnalyser().set_points(_view(np.uint8)),
-    "uv": lambda: EditUvAnalyser().set_faces(_array(np.uint8), _view(np.int32)),
-    "intersection": lambda: MeshIntersectionAnalyser().set_active(
+    "lattice": lambda: EditLatticeAnalyzer().set_points(_view(np.uint8)),
+    "uv": lambda: EditUvAnalyzer().set_faces(_array(np.uint8), _view(np.int32)),
+    "intersection": lambda: MeshIntersectionAnalyzer().set_active(
         _view(np.float32), _array(np.int32), _array(np.int32), np.zeros(16, dtype=np.float64),
     ),
 }

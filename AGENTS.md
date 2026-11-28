@@ -8,7 +8,7 @@ The shared runtime code for Huge Menace's Blender extensions. It covers:
 - keymaps;
 - the preferences UI;
 - poll checks and error reporting;
-- the geometry, mesh, object and modifier helpers behind modelling tools, picking and viewport drawing.
+- the geometry, mesh, object and modifier helpers behind modeling tools, picking and viewport drawing.
 
 Every extension mounts this repository as its `common/` submodule, so a change here reaches all of them once they move to the new tag.
 
@@ -44,7 +44,7 @@ ext_common/
 ├── usage_stats.py        the usage stats: the preferences mixin, counting operators and menus, the sends
 ├── usage_state.py        the usage stats file shared by Blender sessions, the beacons, and sending them
 ├── planes.py             Plane from a matrix, the view, an element or three points; projection and rays
-├── circles.py            the circumcentre of three points, and points on a circle
+├── circles.py            the circumcenter of three points, and points on a circle
 ├── polygons.py           the point deepest inside a polygon, a port of polylabel
 ├── view_space.py         where points lead and which way they wind, as seen from the view
 ├── arrangements.py       splits crossing edges where they meet and fills the faces they enclose
@@ -63,12 +63,12 @@ ext_common/
 ├── predict_engine.py     PredictorBase, PredictionSettings, and running a mode's predictors within its limits
 ├── predict_preferences.py the settings every extension with predictions offers: predictions on or off, and automatic skipping
 │                         with its time limit
-├── predict_edit_mesh.py  reading the edit mesh into an extension's EditMeshAnalyser
+├── predict_edit_mesh.py  reading the edit mesh into an extension's EditMeshAnalyzer
 ├── predict_menus.py      SimpleMenuBase, PredictMenuBase, and predictions drawn inside another layout
-├── predict_analysers.py  the analysers' stubs, which each extension's native group imports
-├── crate/                the Rust library crate the extensions' native modules share: the prediction analysers and their
+├── predict_analyzers.py  the analyzers' stubs, which each extension's native group imports
+├── crate/                the Rust library crate the extensions' native modules share: the prediction analyzers and their
 │                         tokens, and Blender's quad loop step
-├── test_module/          a native module holding only the analysers, built for this repository's tests
+├── test_module/          a native module holding only the analyzers, built for this repository's tests
 ├── edges.py              edge marks and face angles, an edge's other vertex, groups of selected edges, closed loops
 ├── uv_selection.py       the active UV layer, and the UV selection read and written in edit mode, with or without sync,
 │                         across Blender versions
@@ -78,14 +78,14 @@ ext_common/
 ├── objects.py            creates, parents, aligns, measures, selects, duplicates and removes objects
 ├── attributes.py         mesh domains, and named attributes read and written in edit mode
 ├── vertex_groups.py      the active deform layer, and vertex group weights read and written in edit mode
-├── materials.py          viewport and shader colours, object and face materials
+├── materials.py          viewport and shader colors, object and face materials
 ├── modifiers.py          adds modifiers with working settings, orders the stack, and finds modifiers by kind, such as
 │                         Blender's Smooth by Angle
 ├── booleans.py           the boolean solver across Blender versions, and the booleans that use an object
 ├── lattices.py           an object's lattice, lattices that wrap an object, their resolution and snapshots
 ├── node_groups.py        Geometry Nodes modifier inputs across Blender versions
 ├── picking.py            the BVH tree of a BMesh, and the face, edge or vertex under the cursor
-├── elements.py           the centre, plane and radius of a picked face, edge or vertex
+├── elements.py           the center, plane and radius of a picked face, edge or vertex
 ├── images.py             image pixels as numpy arrays, data images, and keeping generated images in the file
 ├── files.py              whether a path is relative to an unsaved file; output folders that can be written to
 ├── profiling.py          phase timings and peak memory for long operations
@@ -106,9 +106,9 @@ ext_common/
   - module-level state belongs to one extension, which is why `bootstrap` and `keymaps` can keep it;
   - no Blender class is registered with a fixed idname.
 - **The `Host` record** carries everything an extension is named or linked by: its display name, `METADATA`, support URL and documentation URL. Functions that need it take it as an argument. Constants that are shared across every extension, such as the usage stats service's address and the Discord, YouTube and Patreon links, are kept in `common` itself, so each has one source and cannot drift between extensions. The package, extension ID and root are derived from this module's own path in `host.py`, so they're never passed in.
-- **Generic code belongs here.** It's the standard library of the extensions: anything that isn't tied to one extension's own features, such as poll checks, maths and geometry helpers. That holds even while only one extension uses it, since others, and extensions still to come, will. Only code that plainly belongs to one extension stays in it, such as Relay's utilities.
+- **Generic code belongs here.** It's the standard library of the extensions: anything that isn't tied to one extension's own features, such as poll checks, math and geometry helpers. That holds even while only one extension uses it, since others, and extensions still to come, will. Only code that plainly belongs to one extension stays in it, such as Relay's utilities.
 - **Public names are permanent within a major version.** Every extension calls them, so renaming or removing one, or changing its parameters, is a breaking change: a `!` commit and a new major version.
-- **Blender assumptions are measured.** Before relying on how Blender behaves, check it headlessly on 4.5.0 and on the latest release, not 4.5 alone. Behaviour has differed between them, as the keymap notes below show.
+- **Blender assumptions are measured.** Before relying on how Blender behaves, check it headlessly on 4.5.0 and on the latest release, not 4.5 alone. Behavior has differed between them, as the keymap notes below show.
 
 
 ## Testing
@@ -117,7 +117,7 @@ ext_common/
   - A class that Blender registers, or a mixin for one, can't name those types in its class annotations, even with `from __future__ import annotations`. Blender resolves the annotations while registering, and prints a traceback for a name it can't find. Declare such an attribute's type in an `if TYPE_CHECKING:` block in the class, as `ModalProgress` does.
 - **The Blender tests** in `test_blender.py` cover the rest.
   - `run_probe` zips `tests/addon/` with this repository's modules as its `common/`, installs it into a throwaway profile, enables it, and runs a script in the background.
-  - The tests print labelled lines and assert on them.
+  - The tests print labeled lines and assert on them.
   - They run on `BLENDER_MIN` and `BLENDER_LATEST`, and are skipped when neither is set.
   - The geometry, mesh and object helpers run against the factory scene and its default cube. Background Blender
     has no viewport, so picking runs against a stand-in orthographic view built from plain objects.
@@ -128,7 +128,7 @@ ext_common/
   - a tab;
   - an operator.
 - **Rust** runs through `check.py`'s `rust` check, which covers `crate` and `test_module`.
-- **The analysers** are tested in `tests/test_analyse_<mode>.py`, `tests/test_analyse_shape.py`, `tests/test_analyse_intersection.py` and `tests/test_helper_functions.py`, through `test_module`, a native module whose `#[pymodule]` only calls `common::register`. Build it first with `build_native.py`. `tests/test_predict_analysers.py` checks that the stubs in `predict_analysers.py` declare exactly what `register` adds, with each parameter in order, and give each array the dtype in its Rust signature. `tests/test_analyse_arrays.py` checks that an array that is not contiguous raises an error instead of closing Blender.
+- **The analyzers** are tested in `tests/test_analyze_<mode>.py`, `tests/test_analyze_shape.py`, `tests/test_analyze_intersection.py` and `tests/test_helper_functions.py`, through `test_module`, a native module whose `#[pymodule]` only calls `common::register`. Build it first with `build_native.py`. `tests/test_predict_analyzers.py` checks that the stubs in `predict_analyzers.py` declare exactly what `register` adds, with each parameter in order, and give each array the dtype in its Rust signature. `tests/test_analyze_arrays.py` checks that an array that is not contiguous raises an error instead of closing Blender.
 - **Drawing can't be tested headlessly.** Blender has no layout or GPU drawing in the background. After changing a popup, a notice, a preference tab or `drawing`, check it by hand in a running Blender, with the probe or an extension that uses it installed.
 - `tests/` is a package, so tests import the modules relatively (`from .. import registration`).
 
@@ -151,8 +151,8 @@ ext_common/
   - **Sends:** at startup and then hourly, on another thread. An install beacon is sent until one is accepted for the running version. Counts are taken out of the file for a send. They are put back if the send fails, and dropped if the service rejects them with 400, 413 or 415. Any other status is a failed send, because Cloudflare, in front of the service, can answer another 4xx, such as 403 or 429, to a beacon the service would accept. A redirect is not followed, and counts as a failed send, because a sign-in page in front of the service would answer 200. Nothing is sent when Blender quits, so the next session sends the counts a session left. At startup, saved counts older than 24 hours, or from an earlier version, are dropped.
   - **The store:** `PreferenceStore` copies properties a class inherits from a mixin onto the class with its chained callback, so a change to the setting is saved straight away. Blender uses the class's own declaration in place of the mixin's.
 - **Predictions.** A predict menu predicts which of its operators fit the context, from tokens such as `OBJECTS::TARGET_HAS_PARENT`.
-  - **Tokens and analysers:** each token family is a class in `predict_tokens`, and every token but `GLOBAL`'s is also a constant in `crate/src/predict/tokens.rs`, produced by an analyser in `crate`. Most analysers read one mode's data. `MeshShapeAnalyser` reads each selected mesh in object mode and gives the `SHAPE` tokens that every one of them has, and `SHAPE::HAS_OVERLAPPING_VERTICES` if any of them has vertices closer than 0.1 mm. `MeshIntersectionAnalyser` triangulates each selected mesh's faces itself and gives `INTERSECTION::WITH_ACTIVE` if every other selected mesh meets the active one. `register` adds the analysers to an extension's native module, so its predictors call them through that module. A new token goes in both files, and `tests/test_predict_tokens.py` checks that they agree.
-  - **Predictors:** a mode's predictors read its data and store tokens. A predictor that sets `families` only runs for a menu whose entries match a token of one of those families. `predict_edit_mesh.analyse_edit_mesh` reads the edit mesh into the `EditMeshAnalyser` from the extension's native module, so every extension's edit mesh predictor reads it the same way. In each select mode, it also says whether the selection has a length or area to set: `VERTICES::SELECTION_IS_NON_COINCIDENT_PAIR` for exactly two vertices in different positions, and `EDGES::SELECTION_IS_SEPARATE` and `FACES::SELECTION_IS_SEPARATE_QUADS` for edges or quads that each have a length or an area and share no vertex, as a tool that moves each element on its own needs. `predict_engine` adds the `GLOBAL` tokens for the mode, the select mode and how the predictions ran.
+  - **Tokens and analyzers:** each token family is a class in `predict_tokens`, and every token but `GLOBAL`'s is also a constant in `crate/src/predict/tokens.rs`, produced by an analyzer in `crate`. Most analyzers read one mode's data. `MeshShapeAnalyzer` reads each selected mesh in object mode and gives the `SHAPE` tokens that every one of them has, and `SHAPE::HAS_OVERLAPPING_VERTICES` if any of them has vertices closer than 0.1 mm. `MeshIntersectionAnalyzer` triangulates each selected mesh's faces itself and gives `INTERSECTION::WITH_ACTIVE` if every other selected mesh meets the active one. `register` adds the analyzers to an extension's native module, so its predictors call them through that module. A new token goes in both files, and `tests/test_predict_tokens.py` checks that they agree.
+  - **Predictors:** a mode's predictors read its data and store tokens. A predictor that sets `families` only runs for a menu whose entries match a token of one of those families. `predict_edit_mesh.analyze_edit_mesh` reads the edit mesh into the `EditMeshAnalyzer` from the extension's native module, so every extension's edit mesh predictor reads it the same way. In each select mode, it also says whether the selection has a length or area to set: `VERTICES::SELECTION_IS_NON_COINCIDENT_PAIR` for exactly two vertices in different positions, and `EDGES::SELECTION_IS_SEPARATE` and `FACES::SELECTION_IS_SEPARATE_QUADS` for edges or quads that each have a length or an area and share no vertex, as a tool that moves each element on its own needs. `predict_engine` adds the `GLOBAL` tokens for the mode, the select mode and how the predictions ran.
   - **Groups:** a menu's `groups` are operator tables, each a dict of modes, operator sets and variants. An entry is predicted if any item of its `match_tokens` matches: a token, or a group of tokens that must all be present. Predictions are sorted by `score`.
   - **The cache:** each predictor's tokens are kept for each mode until a depsgraph update to the mode's data marks them stale. A UV selection without sync does not reach the depsgraph, so UV tokens are also stale once the last registered operator changes. The extension calls `predict_cache.register` and `unregister` to add and remove the handler.
   - **Heavy scenes:** above a mode's element limit, the predictions are skipped. With automatic limits on, a mode only gets a limit once a run takes longer than `max_time`. `predict_engine.reset` clears the limits and the cache.
@@ -171,6 +171,6 @@ ext_common/
 - **The preferences UI.**
   - **The extension's `draw`:** the preferences class's `draw` calls `ui.draw_preferences(self, HOST, TABS)`, which draws the notices, then the row of tabs, then the selected tab.
   - **Standard tabs:** `ui.keymap_tab` and `ui.about_tab` build them.
-  - **Settings:** an extension describes each setting in its `config` group with a `Toggle`, `Limit`, `Amount` or `Choice` from `preferences`, and declares the property with the matching builder, such as `toggle_property`. `ui.draw_settings` draws a section of them: a heading with an icon, then a box with a row for each setting, its label beside its value. A setting with no effect because of another setting's value is passed as `inactive`, and is greyed out.
+  - **Settings:** an extension describes each setting in its `config` group with a `Toggle`, `Limit`, `Amount` or `Choice` from `preferences`, and declares the property with the matching builder, such as `toggle_property`. `ui.draw_settings` draws a section of them: a heading with an icon, then a box with a row for each setting, its label beside its value. A setting with no effect because of another setting's value is passed as `inactive`, and is grayed out.
   - **The About tab:** reads the tagline, license and copyright from the extension's `blender_manifest.toml`. Every extension shows the same links, with only the documentation URL taken from `Host`, and the same Patreon box with the extension's name in its message. The message is two fixed lines, because Blender's labels do not wrap and an estimate of how many characters fit depends on the user's font.
   - **The version:** only the preferences show the extension's version. Menus take their titles from `ui.menu_title`, which leaves it out. Panels go in the extension's own sidebar tab, named by `ui.sidebar_tab`, so their titles leave out the extension's name too.

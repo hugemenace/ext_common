@@ -7,7 +7,7 @@ Every Huge Menace extension carries a copy of this repository as its `common/` p
 - their preferences and keymaps;
 - poll checks and error reporting;
 - loading a native module;
-- the geometry, mesh and modifier helpers behind their modelling tools.
+- the geometry, mesh and modifier helpers behind their modeling tools.
 
 The extensions behave the same way, and a fix here reaches all of them. It's for developers. Users get it inside each extension and never install it themselves.
 
@@ -21,11 +21,11 @@ The extensions behave the same way, and a fix here reaches all of them. It's for
 - **Keymaps:** `keymaps` registers a table of key bindings and removes exactly those items again. It also draws them in the preferences as an enable toggle and key per binding. `menus.CallMenuBase` is the operator a binding opens a menu or pie menu with, and `shortcuts` writes tooltips that list what Ctrl, Alt and Shift change, and picks a shortcut letter for each label.
 - **Poll checks:** `polling` has checks for each Blender mode and selection state, with `poll_with_message` to tell the user why an operator is unavailable. `native_checks` tells the user to restart Blender if the extension's native module did not load.
 - **Error reporting:** `errors` prints the traceback and shows a popup with a link to the extension's support page. The `reports_errors` decorator does this for an operator's `execute`, `invoke` or `modal`, and cancels the operator.
-- **Geometry:** `planes`, `circles`, `polygons`, `arrangements` and `view_space` hold the maths behind interactive modelling tools. That covers planes from a face, edge, vertex or the view, the visual centre of a polygon, and splitting crossing edges into faces.
+- **Geometry:** `planes`, `circles`, `polygons`, `arrangements` and `view_space` hold the math behind interactive modeling tools. That covers planes from a face, edge, vertex or the view, the visual center of a polygon, and splitting crossing edges into faces.
 - **Meshes and objects:** `meshes`, `attributes`, `vertex_groups` and `materials` read and write edit-mode selections, attributes, weights and materials. `edges` reads edge marks and face angles, and groups edges into chains and closed loops. `uv_selection` and `bones` read and write UV and pose bone selections the same way on every supported Blender version. `objects`, `modifiers`, `booleans`, `lattices` and `node_groups` create and arrange objects, and build modifier stacks that behave the same on every supported Blender version.
 - **Mesh data for native code:** `mesh_arrays` reads triangles, world-space positions, normals and tangents, UVs, UV pins and selection, and attributes as flat numpy arrays, ready to pass to a native module. `images` reads and writes image pixels the same way, and keeps generated images inside the .blend file.
 - **Profiling:** `profiling` times named phases of a long operation and reports the process's peak memory.
-- **Interaction:** `picking` finds the face, edge or vertex under the cursor, and `elements` gives its centre and plane. `units` shows and reads values in the scene's units, `drawing` draws viewport overlays, and `viewports` hides and restores the 3D view's overlays and shading.
+- **Interaction:** `picking` finds the face, edge or vertex under the cursor, and `elements` gives its center and plane. `units` shows and reads values in the scene's units, `drawing` draws viewport overlays, and `viewports` hides and restores the 3D view's overlays and shading.
 - **Helpers:** `preferences.get_preferences` returns the extension's typed preferences, `operators.OperatorResult` types operator return values, and `host` holds the extension's details.
 
 ## Requirements

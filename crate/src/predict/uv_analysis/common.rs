@@ -154,11 +154,11 @@ pub(super) fn has_similar_value(values: &[f64], selected: &[bool]) -> bool {
 
     selected_values.iter().any(|&value| {
         let index = unselected_values.partition_point(|&other| other < value);
-        let neighbours = [index.checked_sub(1), Some(index)];
-        neighbours
+        let neighbors = [index.checked_sub(1), Some(index)];
+        neighbors
             .into_iter()
             .flatten()
-            .filter_map(|neighbour| unselected_values.get(neighbour))
+            .filter_map(|neighbor| unselected_values.get(neighbor))
             .any(|&other| is_similar(value, other))
     })
 }

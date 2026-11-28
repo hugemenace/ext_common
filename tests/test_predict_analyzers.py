@@ -28,7 +28,7 @@ from .predict_shared import TEST_MODULE
 from ..tooling.lib.native import load_binary
 
 
-STUBS = Path(__file__).resolve().parents[1] / "predict_analysers.py"
+STUBS = Path(__file__).resolve().parents[1] / "predict_analyzers.py"
 CRATE = Path(__file__).resolve().parents[1] / "crate" / "src"
 
 PYMETHODS = re.compile(r"#\[pymethods\]\s*impl\s+(?P<name>\w+)\s*\{")
@@ -47,7 +47,7 @@ def _stub_block() -> list[ast.stmt]:
             if statement.test.id == "TYPE_CHECKING":
                 return statement.body
 
-    raise AssertionError("`predict_analysers.py` has no `if TYPE_CHECKING:` block")
+    raise AssertionError("`predict_analyzers.py` has no `if TYPE_CHECKING:` block")
 
 
 def _declared_names(body: list[ast.stmt]) -> set[str]:
@@ -114,7 +114,7 @@ def _parameters(function: Any) -> list[str]:
     return [name for name in inspect.signature(function).parameters if name != "self"]
 
 
-# The test module only registers the analysers, so its exports are exactly what `register` adds to a native module.
+# The test module only registers the analyzers, so its exports are exactly what `register` adds to a native module.
 def test_the_stubs_declare_every_export_and_nothing_else() -> None:
     exported = {name for name in dir(native) if not name.startswith("_")}
 

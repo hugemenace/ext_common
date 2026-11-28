@@ -28,7 +28,7 @@ from .planes import DEGENERATE_EPSILON, stable_tangent
 
 
 # This module is a port of polylabel, published by Mapbox at https://github.com/mapbox/polylabel.
-# It finds the point inside a polygon that is furthest from every edge. Its licence follows.
+# It finds the point inside a polygon that is furthest from every edge. Its license follows.
 #
 # ISC License
 #
@@ -59,7 +59,7 @@ class _Cell(NamedTuple):
     potential: float
 
 
-# A cell is a square of the search area, scored by its centre's distance from the outline. Its potential adds
+# A cell is a square of the search area, scored by its center's distance from the outline. Its potential adds
 # half the square's diagonal to that distance, which is the highest distance any point in the cell can have.
 def _build_cell(x: float, y: float, half_size: float, polygon: Sequence[Vector]) -> _Cell:
     distance = _signed_distance_to_polygon(x, y, polygon)
@@ -67,7 +67,7 @@ def _build_cell(x: float, y: float, half_size: float, polygon: Sequence[Vector])
     return _Cell(x, y, half_size, distance, distance + half_size * _CELL_DIAGONAL_FACTOR)
 
 
-# This returns the point furthest inside the polygon, which is the centre of the largest circle
+# This returns the point furthest inside the polygon, which is the center of the largest circle
 # that fits inside it. Unlike the average of the corners, this point is always inside the polygon.
 def _polygon_visual_center(polygon: Sequence[Vector]) -> Vector | None:
     if len(polygon) < 3:
@@ -139,7 +139,7 @@ def _quadrant_centers(cell: _Cell, half_size: float) -> tuple[tuple[float, float
 
 
 # The search compares every cell against the best one so far, so it starts from
-# whichever of the centroid and the centre of the bounds is further inside.
+# whichever of the centroid and the center of the bounds is further inside.
 def _starting_cell(polygon: Sequence[Vector], bounds_x: float, bounds_y: float) -> _Cell:
     centroid = _centroid_cell(polygon)
     bounds = _build_cell(bounds_x, bounds_y, 0.0, polygon)

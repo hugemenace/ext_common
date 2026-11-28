@@ -21,7 +21,7 @@ from collections.abc import Sequence
 from mathutils import Quaternion, Vector
 
 
-# Readers start at the top left of the view, so the first of a set of labelled points should
+# Readers start at the top left of the view, so the first of a set of labeled points should
 # be the one closest to that corner. A lower score means the point is closer to the top left.
 def leading_score(point: Vector, from_view: Quaternion) -> float:
     view_coord = from_view @ point
@@ -34,7 +34,7 @@ def leading_point(points: Sequence[Vector], from_view: Quaternion) -> int:
 
 
 # The sign of the area in view space gives the direction the points turn on screen. If two loops turn in
-# opposite directions, the caller reverses one of them so that both are labelled in the same direction.
+# opposite directions, the caller reverses one of them so that both are labeled in the same direction.
 def winds_counter_clockwise(points: Sequence[Vector], from_view: Quaternion) -> bool:
     view_coords = [from_view @ point for point in points]
     pairs = zip(view_coords, view_coords[1:] + view_coords[:1], strict=True)

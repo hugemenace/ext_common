@@ -70,7 +70,7 @@ def set_shading_state(area: Area, state: dict[str, Any]) -> None:
         setattr(shading, field, value)
 
 
-# Colour fields are read as a `bpy_prop_array`, which refers to the live values instead
+# Color fields are read as a `bpy_prop_array`, which refers to the live values instead
 # of holding a copy. Converting the array to a tuple keeps the values as they are now.
 def _copied_value(value: Any) -> Any:
     if isinstance(value, (bool, int, float, str)):

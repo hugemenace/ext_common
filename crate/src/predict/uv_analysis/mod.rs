@@ -36,7 +36,7 @@ use self::traits::collect_trait_tokens;
 // loops are grouped into the elements that the UV Editor shows before the selection is counted.
 #[pyclass]
 #[derive(Default)]
-pub struct EditUvAnalyser {
+pub struct EditUvAnalyzer {
     // One value for each loop, with the UVs and positions stored flat.
     loop_vert_indices: Vec<i32>,
     loop_edge_indices: Vec<i32>,
@@ -54,7 +54,7 @@ pub struct EditUvAnalyser {
 }
 
 #[pymethods]
-impl EditUvAnalyser {
+impl EditUvAnalyzer {
     // The select mode flags that `set_mode` takes.
     #[classattr]
     const MODE_VERTEX: u8 = MODE_VERTEX;
@@ -105,7 +105,7 @@ impl EditUvAnalyser {
         self.mode_flags = flags;
     }
 
-    fn analyse(&self) -> Vec<String> {
+    fn analyze(&self) -> Vec<String> {
         let mut tokens: Vec<String> = Vec::new();
 
         let mode = self.mode_flags & !MODE_SYNC;

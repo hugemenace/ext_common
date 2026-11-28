@@ -20,7 +20,7 @@
 from typing import TYPE_CHECKING
 
 
-# The analysers in `crate`, which `register` adds to an extension's native module. They only exist in that module,
+# The analyzers in `crate`, which `register` adds to an extension's native module. They only exist in that module,
 # so these declarations give them types for the extension's own stubs to import, and have no runtime definition.
 if TYPE_CHECKING:
     import numpy as np
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
     def levenshtein_distance(first: str, second: str) -> int: ...
 
-    class ObjectAnalyser:
+    class ObjectAnalyzer:
         FLAG_SELECTED: int
 
         def set_objects(
@@ -75,9 +75,9 @@ if TYPE_CHECKING:
         def set_active_collection(self, in_collection: bool) -> None: ...
         def set_active_constraints(self, keys: list[str]) -> None: ...
         def set_active_modifiers(self, keys: list[str]) -> None: ...
-        def analyse(self) -> list[str]: ...
+        def analyze(self) -> list[str]: ...
 
-    class EditMeshAnalyser:
+    class EditMeshAnalyzer:
         MODE_VERTEX: int
         MODE_EDGE: int
         MODE_FACE: int
@@ -100,9 +100,9 @@ if TYPE_CHECKING:
 
         def set_active(self, vert_index: int, edge_index: int, face_index: int, vert_in_vertex_group: int) -> None: ...
         def set_mode(self, flags: int) -> None: ...
-        def analyse(self) -> list[str]: ...
+        def analyze(self) -> list[str]: ...
 
-    class EditCurveAnalyser:
+    class EditCurveAnalyzer:
         def set_spline_types(self, types: list[str]) -> None: ...
 
         def set_bezier(
@@ -130,9 +130,9 @@ if TYPE_CHECKING:
         ) -> None: ...
 
         def set_object_matrix(self, matrix: Sequence[Sequence[float]]) -> None: ...
-        def analyse(self) -> list[str]: ...
+        def analyze(self) -> list[str]: ...
 
-    class EditArmatureAnalyser:
+    class EditArmatureAnalyzer:
         def set_bones(
             self,
             names: list[str],
@@ -145,9 +145,9 @@ if TYPE_CHECKING:
             collection_keys: list[str],
         ) -> None: ...
 
-        def analyse(self) -> list[str]: ...
+        def analyze(self) -> list[str]: ...
 
-    class PoseArmatureAnalyser:
+    class PoseArmatureAnalyzer:
         def set_bones(
             self,
             names: list[str],
@@ -172,14 +172,14 @@ if TYPE_CHECKING:
             scale_z: float,
         ) -> None: ...
 
-        def analyse(self) -> list[str]: ...
+        def analyze(self) -> list[str]: ...
 
-    class EditLatticeAnalyser:
+    class EditLatticeAnalyzer:
         def set_points(self, select: NDArray[np.uint8]) -> None: ...
         def set_dimensions(self, u: int, v: int, w: int) -> None: ...
-        def analyse(self) -> list[str]: ...
+        def analyze(self) -> list[str]: ...
 
-    class EditUvAnalyser:
+    class EditUvAnalyzer:
         MODE_VERTEX: int
         MODE_EDGE: int
         MODE_FACE: int
@@ -199,10 +199,10 @@ if TYPE_CHECKING:
 
         def set_faces(self, select: NDArray[np.uint8], loop_offsets: NDArray[np.int32]) -> None: ...
         def set_mode(self, flags: int) -> None: ...
-        def analyse(self) -> list[str]: ...
+        def analyze(self) -> list[str]: ...
 
-    # Each selected mesh is added, and `analyse` gives the shape tokens that every mesh added has.
-    class MeshShapeAnalyser:
+    # Each selected mesh is added, and `analyze` gives the shape tokens that every mesh added has.
+    class MeshShapeAnalyzer:
         def add_mesh(
             self,
             positions: NDArray[np.float32],
@@ -212,10 +212,10 @@ if TYPE_CHECKING:
             face_count: int,
         ) -> None: ...
 
-        def analyse(self) -> list[str]: ...
+        def analyze(self) -> list[str]: ...
 
     # The active mesh is set first, then each other selected mesh is added, each with its world matrix.
-    class MeshIntersectionAnalyser:
+    class MeshIntersectionAnalyzer:
         def set_active(
             self, positions: NDArray[np.float32], corner_verts: NDArray[np.int32], face_starts: NDArray[np.int32],
             matrix: NDArray[np.float64],
@@ -226,4 +226,4 @@ if TYPE_CHECKING:
             matrix: NDArray[np.float64],
         ) -> None: ...
 
-        def analyse(self) -> list[str]: ...
+        def analyze(self) -> list[str]: ...

@@ -58,13 +58,13 @@ def clear_pixels(image: Image) -> None:
 
 
 # A data image holds one value per pixel. The value is stored in red, green and
-# blue, so the Image Editor shows it as grey. The image has a fake user, because
+# blue, so the Image Editor shows it as gray. The image has a fake user, because
 # nothing else in the file uses it and Blender does not save an image with no users.
 def create_data_image(name: str, width: int, height: int, value: float) -> Image:
     image = bpy.data.images.new(name, width, height, alpha=False, float_buffer=False, is_data=True)
 
-    # If the colour space of a generated image is set after its pixels are written, Blender
-    # regenerates the pixels and the values are lost. So the colour space is set first, and only once.
+    # If the color space of a generated image is set after its pixels are written, Blender
+    # regenerates the pixels and the values are lost. So the color space is set first, and only once.
     colorspace: Any = image.colorspace_settings
     colorspace.name = DATA_COLORSPACE
     image.use_fake_user = True

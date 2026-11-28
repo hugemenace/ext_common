@@ -311,9 +311,9 @@ pub fn levenshtein_distance(first: String, second: String) -> i32 {
     levenshtein_distance_inner(&first, &second)
 }
 
-// `set_objects` copies each array, since the analyser outlives the call.
+// `set_objects` copies each array, since the analyzer outlives the call.
 #[pyclass]
-pub struct ObjectAnalyser {
+pub struct ObjectAnalyzer {
     obj_names: Vec<String>,
     obj_types: Vec<String>,
     obj_flags: Vec<i32>,
@@ -358,7 +358,7 @@ pub struct ObjectAnalyser {
     active_modifier_keys: Vec<String>,
 }
 
-impl Default for ObjectAnalyser {
+impl Default for ObjectAnalyzer {
     fn default() -> Self {
         Self {
             obj_names: Vec::new(),
@@ -408,7 +408,7 @@ impl Default for ObjectAnalyser {
 }
 
 #[pymethods]
-impl ObjectAnalyser {
+impl ObjectAnalyzer {
     #[classattr]
     const FLAG_SELECTED: i32 = FLAG_SELECTED;
 
@@ -513,7 +513,7 @@ impl ObjectAnalyser {
         self.active_modifier_keys = keys;
     }
 
-    fn analyse(&self) -> Vec<String> {
+    fn analyze(&self) -> Vec<String> {
         let mut tokens: Vec<String> = Vec::new();
         let object_count = self.obj_names.len();
         let active_index = self.active_index;

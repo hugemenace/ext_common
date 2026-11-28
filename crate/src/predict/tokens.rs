@@ -325,7 +325,7 @@ pub const BONES_HAS_MULTIPLE_BONES: &str = "BONES::HAS_MULTIPLE_BONES";
 // A selected bone has a mirror counterpart in the armature.
 pub const BONES_HAS_MIRROR: &str = "BONES::HAS_MIRROR";
 // An unselected bone has the same value as a selected bone. For lengths,
-// collections, colours and shapes, the values must also vary across the armature.
+// collections, colors and shapes, the values must also vary across the armature.
 pub const BONES_SELECTION_HAS_SHARED_LENGTHS: &str = "BONES::SELECTION_HAS_SHARED_LENGTHS";
 pub const BONES_SELECTION_HAS_SHARED_PREFIXES: &str = "BONES::SELECTION_HAS_SHARED_PREFIXES";
 pub const BONES_SELECTION_HAS_SHARED_SUFFIXES: &str = "BONES::SELECTION_HAS_SHARED_SUFFIXES";
@@ -379,7 +379,7 @@ pub const UV_HAS_UNSELECTED_PINS: &str = "UV::HAS_UNSELECTED_PINS";
 pub const UV_SELECTION_HAS_PINNED: &str = "UV::SELECTION_HAS_PINNED";
 // A face is wound clockwise in UV space.
 pub const UV_HAS_FLIPPED_FACES: &str = "UV::HAS_FLIPPED_FACES";
-// The faces' UV centres are in more than one UDIM tile.
+// The faces' UV centers are in more than one UDIM tile.
 pub const UV_HAS_MULTIPLE_TILES: &str = "UV::HAS_MULTIPLE_TILES";
 // Two faces overlap in UV space, in the same island or not. Faces
 // that only touch along an edge or at a vertex do not count.

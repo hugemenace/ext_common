@@ -24,7 +24,7 @@ from typing import Any
 from numpy.typing import NDArray
 from collections.abc import Sequence, Set
 
-from .predict_shared import EditCurveAnalyser, CURVES, SELECTION
+from .predict_shared import EditCurveAnalyzer, CURVES, SELECTION
 
 
 def _curve(
@@ -44,25 +44,25 @@ def _curve(
 
         return np.ascontiguousarray(values, dtype=dtype)
 
-    analyser = EditCurveAnalyser()
-    analyser.set_spline_types(spline_types or [])
-    analyser.set_bezier(
+    analyzer = EditCurveAnalyzer()
+    analyzer.set_spline_types(spline_types or [])
+    analyzer.set_bezier(
         _array(bezier_control_points, np.uint8),
         _array(bezier_left_handles, np.uint8),
         _array(bezier_right_handles, np.uint8),
         _array(handle_codes,   np.int32),
     )
-    analyser.set_nurb_poly(_array(nurbs_points, np.uint8))
-    analyser.set_point_properties(
+    analyzer.set_nurb_poly(_array(nurbs_points, np.uint8))
+    analyzer.set_point_properties(
         _array(radii,    np.float32),
         _array(weights,  np.float32),
         _array(tilts,    np.float32),
     )
 
-    return set(analyser.analyse())
+    return set(analyzer.analyze())
 
 
-class TestAnalyseEditCurve:
+class TestAnalyzeEditCurve:
     def test_empty_curve(self) -> None:
         tokens = _curve()
         assert tokens == {SELECTION.NONE}
@@ -244,7 +244,7 @@ class TestAnalyseEditCurve:
         assert SELECTION.SUBSET not in tokens
 
 
-class TestAnalyseEditCurvePointCounts:
+class TestAnalyzeEditCurvePointCounts:
     def test_empty_curve_has_no_count_tokens(self) -> None:
         tokens = _curve()
         assert CURVES.HAS_SINGLE_POINT not in tokens
@@ -329,24 +329,24 @@ def _varied_directions(
     def flags(indices: Set[int]) -> NDArray[np.uint8]:
         return np.array([index in indices for index in range(count)], dtype=np.uint8)
 
-    analyser = EditCurveAnalyser()
-    analyser.set_spline_types([spline_type for spline_type, _cyclic, _points in splines])
-    analyser.set_spline_points(
+    analyzer = EditCurveAnalyzer()
+    analyzer.set_spline_types([spline_type for spline_type, _cyclic, _points in splines])
+    analyzer.set_spline_points(
         [len(points) for _type, _cyclic, points in splines], [cyclic for _, cyclic, _ in splines],
     )
-    analyser.set_point_geometry(
+    analyzer.set_point_geometry(
         np.array(positions, dtype=np.float32).ravel(),
         np.array(left_handles, dtype=np.float32).ravel(),
         np.array(right_handles, dtype=np.float32).ravel(),
     )
-    analyser.set_point_states(flags(hidden), flags(selected - left_handle_unselected), flags(selected))
-    analyser.set_object_matrix(matrix)
+    analyzer.set_point_states(flags(hidden), flags(selected - left_handle_unselected), flags(selected))
+    analyzer.set_object_matrix(matrix)
 
-    return CURVES.HAS_VARIED_DIRECTIONS in analyser.analyse()
+    return CURVES.HAS_VARIED_DIRECTIONS in analyzer.analyze()
 
 
 STRAIGHT = ("POLY", False, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 0.0), (3.0, 0.0, 0.0)])
-# The corner point's direction is halfway between its two neighbours', so it is 45° from the others.
+# The corner point's direction is halfway between its two neighbors', so it is 45° from the others.
 CORNER = ("POLY", False, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, 1.0, 0.0), (2.0, 2.0, 0.0)])
 
 
@@ -401,10 +401,10 @@ class TestVariedDirections:
             [("BEZIER", False, [along_x, also_along_x])], {0}, left_handle_unselected=frozenset({0}),
         )
 
-    # A cyclic spline of two points wraps round, so each point's neighbours are the other point
-    # on both sides, and its direction is zero. Blender measures the angle to a zero direction as
+    # A cyclic spline of two points wraps round, so each point's neighbors are the other point on
+    # both sides, and its direction is zero. Blender measures the angle to a zero direction as
     # 60°, and between two zero directions as 0°. The same points as an open spline run along X.
-    def test_a_cyclic_spline_wraps_round_to_find_its_neighbours(self) -> None:
+    def test_a_cyclic_spline_wraps_round_to_find_its_neighbors(self) -> None:
         loop = ("POLY", True, [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)])
         segment = ("POLY", False, loop[2])
 

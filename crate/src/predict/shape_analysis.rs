@@ -32,9 +32,9 @@ const RIGHT_ANGLE_COSINE: f64 = 1e-3;
 const MIN_FACE_CORNERS: usize = 3;
 // Two vertices overlap if they are closer than 0.1 mm, as in `common.meshes.MERGE_DISTANCE`.
 const OVERLAP_DISTANCE: f64 = 0.0001;
-// The offsets to the neighbouring cubes that sort after a cube. Each pair
-// of neighbouring cubes is compared once, from the cube that sorts first.
-const LATER_NEIGHBOURS: [[i64; 3]; 13] = [
+// The offsets to the neighboring cubes that sort after a cube. Each pair
+// of neighboring cubes is compared once, from the cube that sorts first.
+const LATER_NEIGHBORS: [[i64; 3]; 13] = [
     [0, 0, 1],
     [0, 1, -1],
     [0, 1, 0],
@@ -66,12 +66,12 @@ pub struct MeshShape {
 // has that shape. The overlapping vertices token is produced if any mesh added has them.
 #[pyclass]
 #[derive(Default)]
-pub struct MeshShapeAnalyser {
+pub struct MeshShapeAnalyzer {
     shapes: Vec<MeshShape>,
 }
 
 #[pymethods]
-impl MeshShapeAnalyser {
+impl MeshShapeAnalyzer {
     #[new]
     fn new() -> Self {
         Self::default()
@@ -100,7 +100,7 @@ impl MeshShapeAnalyser {
         Ok(())
     }
 
-    fn analyse(&self) -> Vec<String> {
+    fn analyze(&self) -> Vec<String> {
         let mut tokens: Vec<String> = Vec::new();
 
         if self.shapes.is_empty() {
@@ -276,10 +276,10 @@ impl Mesh {
 }
 
 // Each vertex is sorted into a cube of the overlap distance, so two overlapping vertices are in one cube or in
-// neighbouring cubes. Each cube's vertices are compared with each other, then with those of each neighbouring cube.
+// neighboring cubes. Each cube's vertices are compared with each other, then with those of each neighboring cube.
 //
 // Adding one offset to every cube's coordinates keeps them in sorted order. So for each offset, one pass through the
-// sorted cubes finds each cube's neighbour at that offset, by moving a second position forwards until it reaches it.
+// sorted cubes finds each cube's neighbor at that offset, by moving a second position forwards until it reaches it.
 pub fn has_overlapping_vertices(positions: &[Vector]) -> bool {
     let cell = |position: Vector| position.map(|value| (value / OVERLAP_DISTANCE).floor() as i64);
     let mut sorted: Vec<([i64; 3], usize)> = positions
@@ -305,17 +305,17 @@ pub fn has_overlapping_vertices(positions: &[Vector]) -> bool {
         })
     };
     let across = || {
-        LATER_NEIGHBOURS.par_iter().any(|offset| {
-            let mut neighbour = 0;
+        LATER_NEIGHBORS.par_iter().any(|offset| {
+            let mut neighbor = 0;
 
             cubes.iter().any(|cube| {
                 let target = [0, 1, 2].map(|axis| cube[0].0[axis] + offset[axis]);
 
-                while neighbour < cubes.len() && cubes[neighbour][0].0 < target {
-                    neighbour += 1;
+                while neighbor < cubes.len() && cubes[neighbor][0].0 < target {
+                    neighbor += 1;
                 }
 
-                neighbour < cubes.len() && cubes[neighbour][0].0 == target && any_close(cube, cubes[neighbour])
+                neighbor < cubes.len() && cubes[neighbor][0].0 == target && any_close(cube, cubes[neighbor])
             })
         })
     };

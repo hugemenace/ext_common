@@ -334,7 +334,7 @@ class BONES(TokenBase):
     SELECTION_HAS_SHARED_SUFFIXES = token("BONES", "SELECTION_HAS_SHARED_SUFFIXES")
 
 
-# The shape of every selected mesh in object mode, from `MeshShapeAnalyser`.
+# The shape of every selected mesh in object mode, from `MeshShapeAnalyzer`.
 class SHAPE(TokenBase):
     EDGE_CHAINS = token("SHAPE", "EDGE_CHAINS")
     PLANAR_EDGE_CHAINS = token("SHAPE", "PLANAR_EDGE_CHAINS")
@@ -345,6 +345,6 @@ class SHAPE(TokenBase):
     HAS_OVERLAPPING_VERTICES = token("SHAPE", "HAS_OVERLAPPING_VERTICES")
 
 
-# Whether the selected meshes in object mode meet the active mesh, from `MeshIntersectionAnalyser`.
+# Whether the selected meshes in object mode meet the active mesh, from `MeshIntersectionAnalyzer`.
 class INTERSECTION(TokenBase):
     WITH_ACTIVE = token("INTERSECTION", "WITH_ACTIVE")

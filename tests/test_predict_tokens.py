@@ -56,11 +56,11 @@ def test_each_token_is_defined_once() -> None:
     assert len(DEFINED) == len(set(DEFINED))
 
 
-def test_every_token_the_analysers_produce_is_defined() -> None:
+def test_every_token_the_analyzers_produce_is_defined() -> None:
     assert rust_literals() <= set(DEFINED)
 
 
-# The engine adds the `GLOBAL` tokens itself, and the analysers produce every other token.
+# The engine adds the `GLOBAL` tokens itself, and the analyzers produce every other token.
 def test_every_defined_token_is_produced() -> None:
     assert set(DEFINED) - set(GLOBAL.get_tokens()) <= rust_literals()
 

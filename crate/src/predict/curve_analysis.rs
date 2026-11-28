@@ -33,7 +33,7 @@ type Vector3 = [f32; 3];
 // A curve can hold splines of several types. A Bezier point has a selection for
 // its control point and for each handle, and any other point has one selection.
 #[pyclass]
-pub struct EditCurveAnalyser {
+pub struct EditCurveAnalyzer {
     spline_types: Vec<String>,
 
     // One value for each Bezier point.
@@ -69,7 +69,7 @@ pub struct EditCurveAnalyser {
     object_matrix: [Vector3; 3],
 }
 
-impl Default for EditCurveAnalyser {
+impl Default for EditCurveAnalyzer {
     fn default() -> Self {
         Self {
             spline_types: Vec::new(),
@@ -95,7 +95,7 @@ impl Default for EditCurveAnalyser {
 }
 
 #[pymethods]
-impl EditCurveAnalyser {
+impl EditCurveAnalyzer {
     #[new]
     fn new() -> Self {
         Self::default()
@@ -174,7 +174,7 @@ impl EditCurveAnalyser {
         self.object_matrix = matrix;
     }
 
-    fn analyse(&self) -> Vec<String> {
+    fn analyze(&self) -> Vec<String> {
         let mut tokens: Vec<String> = Vec::new();
 
         let spline_count = self.spline_types.len();
@@ -332,7 +332,7 @@ impl EditCurveAnalyser {
     }
 }
 
-impl EditCurveAnalyser {
+impl EditCurveAnalyzer {
     // This follows Blender's `curve.select_similar` with its default settings. Each visible point
     // is compared with the nearest selected direction. Opposite directions count as the same.
     fn has_varied_directions(&self) -> bool {
@@ -364,7 +364,7 @@ impl EditCurveAnalyser {
 
     // A point's direction is the one that Blender's `BKE_nurb_bezt_calc_normal` and
     // `BKE_nurb_bpoint_calc_normal` give, in world space. A Bezier point's direction runs
-    // through its handles, and any other point's runs through its neighbours on the spline.
+    // through its handles, and any other point's runs through its neighbors on the spline.
     fn directions(&self) -> Vec<Vector3> {
         let mut directions = Vec::with_capacity(self.positions.len());
         let mut start = 0;

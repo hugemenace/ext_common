@@ -45,7 +45,7 @@ def element_center(obj: Object, kind: str, element: Any) -> Vector:
 
 
 # The median of a concave face's corners can lie outside the face, so this uses the point deepest inside
-# the face instead. The median is used as the plane's origin, and as the centre if that search fails.
+# the face instead. The median is used as the plane's origin, and as the center if that search fails.
 def _face_center(obj: Object, face: BMFace) -> Vector:
     matrix = obj.matrix_world
     median = matrix @ face.calc_center_median()
@@ -60,7 +60,7 @@ def _face_center(obj: Object, face: BMFace) -> Vector:
 
 
 # The selection is read in the active select mode's domain, so a
-# selected face gives one centre instead of one for each of its corners.
+# selected face gives one center instead of one for each of its corners.
 def selected_element_centers(obj: Object) -> list[Vector]:
     domain = active_domain()
     bm = bmesh.from_edit_mesh(get_object_mesh(obj))

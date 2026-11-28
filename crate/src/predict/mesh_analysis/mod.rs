@@ -47,10 +47,10 @@ use self::separate::{
 };
 use self::vertex::collect_vertex_mode_tokens;
 
-// The `set_*` methods copy each array, since the analyser outlives the call. An
+// The `set_*` methods copy each array, since the analyzer outlives the call. An
 // array of shape `[n, k]` is stored flat, with element `[i][j]` at `i * k + j`.
 #[pyclass]
-pub struct EditMeshAnalyser {
+pub struct EditMeshAnalyzer {
     vertex_positions: Vec<f32>,
     vertex_selection: Vec<u8>,
 
@@ -78,7 +78,7 @@ pub struct EditMeshAnalyser {
     mode_flags: i32,
 }
 
-impl Default for EditMeshAnalyser {
+impl Default for EditMeshAnalyzer {
     fn default() -> Self {
         Self {
             vertex_positions: Vec::new(),
@@ -104,7 +104,7 @@ impl Default for EditMeshAnalyser {
 }
 
 #[pymethods]
-impl EditMeshAnalyser {
+impl EditMeshAnalyzer {
     // The select mode flags that `set_mode` takes.
     #[classattr]
     const MODE_VERTEX: i32 = MODE_VERTEX;
@@ -172,7 +172,7 @@ impl EditMeshAnalyser {
         self.mode_flags = flags;
     }
 
-    fn analyse(&self) -> Vec<String> {
+    fn analyze(&self) -> Vec<String> {
         let mut tokens: Vec<String> = Vec::new();
 
         let vertex_positions = &self.vertex_positions;

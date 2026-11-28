@@ -6,7 +6,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
 
-# The analysers are only built into an extension's native module, so this module holds them for this repository's tests.
+# The analyzers are only built into an extension's native module, so this module holds them for this repository's tests.
 [lib]
 name = "_native"
 # `rlib` is built beside `cdylib` so that `cargo test` can link its test harness against the crate.

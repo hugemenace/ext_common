@@ -35,9 +35,9 @@ DRAW_SCALE = 1.0
 
 CIRCLE_OUTLINE_SEGMENTS = 64
 
-# Blender's built-in shaders convert an sRGB colour to linear, but a custom shader
-# writes `frag_color` unchanged, so the same colour would look brighter. The round
-# point shader converts its colour with this function to match the built-in shaders.
+# Blender's built-in shaders convert an sRGB color to linear, but a custom shader
+# writes `frag_color` unchanged, so the same color would look brighter. The round
+# point shader converts its color with this function to match the built-in shaders.
 _SRGB_TO_LINEAR_SOURCE = """
 vec3 srgb_to_linear(vec3 color)
 {
@@ -246,8 +246,8 @@ def draw_lines(coords: Sequence[Sequence[float]], color: Sequence[float], width:
     batch.draw(shader)
 
 
-# The uniform polyline shader uses one colour for the whole batch, so this uses the per-vertex shader to fade a line
-# along its length. Each pair of coordinates takes a pair of colours, and the colour is interpolated between them.
+# The uniform polyline shader uses one color for the whole batch, so this uses the per-vertex shader to fade a line
+# along its length. Each pair of coordinates takes a pair of colors, and the color is interpolated between them.
 def draw_gradient_lines(
     coords: Sequence[Sequence[float]],
     colors: Sequence[Sequence[float]],

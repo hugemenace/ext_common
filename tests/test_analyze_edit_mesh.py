@@ -23,7 +23,7 @@ from typing import TypedDict
 from numpy.typing import NDArray
 from collections.abc import Sequence
 
-from .predict_shared import EditMeshAnalyser, MODE_EDGE, MODE_FACE, MODE_VERT, EDGES, FACES, MESH, SELECTION, VERTICES
+from .predict_shared import EditMeshAnalyzer, MODE_EDGE, MODE_FACE, MODE_VERT, EDGES, FACES, MESH, SELECTION, VERTICES
 
 
 class MeshData(TypedDict):
@@ -131,24 +131,24 @@ def _mesh(
     active_vert_in_vertex_group: int = 0,
     mode_flags: int = MODE_VERT,
 ) -> set[str]:
-    analyser = EditMeshAnalyser()
-    analyser.set_verts(data["vert_co"], data["vert_select"])
-    analyser.set_edges(
+    analyzer = EditMeshAnalyzer()
+    analyzer.set_verts(data["vert_co"], data["vert_select"])
+    analyzer.set_edges(
         data["edge_verts"], data["edge_select"], data["edge_seam"], data["edge_sharp"], data[
             "edge_crease"
         ], data["edge_bevel"],
     )
-    analyser.set_faces(
+    analyzer.set_faces(
         data["face_select"], data["face_normals"], data["face_loop_offsets"], data["face_loop_edge_indices"],
         data["face_loop_vert_indices"],
     )
-    analyser.set_active(active_vert, active_edge, active_face, active_vert_in_vertex_group)
-    analyser.set_mode(mode_flags)
+    analyzer.set_active(active_vert, active_edge, active_face, active_vert_in_vertex_group)
+    analyzer.set_mode(mode_flags)
 
-    return set(analyser.analyse())
+    return set(analyzer.analyze())
 
 
-# A unit square with its vertices anticlockwise from the origin. Edge `n` runs from vertex `n` to the next vertex.
+# A unit square with its vertices counterclockwise from the origin. Edge `n` runs from vertex `n` to the next vertex.
 def _make_quad() -> _Mesh:
     mesh = _Mesh()
     vert_0 = mesh.add_vert(0, 0, 0)
@@ -311,7 +311,7 @@ def _make_square_frame() -> _Mesh:
     return mesh
 
 
-class TestAnalyseEditMeshMode:
+class TestAnalyzeEditMeshMode:
     def test_vertex_mode_flag(self) -> None:
         mesh = _make_quad().build()
         tokens = _mesh(mesh, mode_flags=MODE_VERT)
@@ -337,7 +337,7 @@ class TestAnalyseEditMeshMode:
         assert MESH.IS_EDGE_MODE in tokens
 
 
-class TestAnalyseEditMeshElementCounts:
+class TestAnalyzeEditMeshElementCounts:
     def test_empty_mesh_has_no_count_tokens(self) -> None:
         mesh = _Mesh()
         tokens = _mesh(mesh.build(), mode_flags=MODE_VERT)
@@ -397,7 +397,7 @@ class TestAnalyseEditMeshElementCounts:
             assert MESH.HAS_SINGLE_FACE in tokens
 
 
-class TestAnalyseEditMeshSelectionTokens:
+class TestAnalyzeEditMeshSelectionTokens:
     def test_no_vert_selection(self) -> None:
         mesh = _make_quad().build()
         tokens = _mesh(mesh, mode_flags=MODE_VERT)
@@ -504,7 +504,7 @@ class TestAnalyseEditMeshSelectionTokens:
         assert SELECTION.ALL not in tokens
 
 
-class TestAnalyseEditMeshVertexMode:
+class TestAnalyzeEditMeshVertexMode:
     def test_loose_vertex(self) -> None:
         mesh = _Mesh()
         mesh.add_vert(0, 0, 0)
@@ -541,7 +541,7 @@ class TestAnalyseEditMeshVertexMode:
         tokens = _mesh(data, active_vert=0, mode_flags=MODE_VERT)
         assert SELECTION.ISOLATED_TARGET in tokens
 
-    def test_active_vert_not_isolated_when_neighbour_selected(self) -> None:
+    def test_active_vert_not_isolated_when_neighbor_selected(self) -> None:
         mesh = _make_quad()
         data = mesh.build()
         data["vert_select"][0] = 1
@@ -588,7 +588,7 @@ class TestAnalyseEditMeshVertexMode:
         assert VERTICES.TARGET_HAS_MIRROR_Z in tokens
 
 
-class TestAnalyseEditMeshVertexNaked:
+class TestAnalyzeEditMeshVertexNaked:
     def test_standalone_vertex(self) -> None:
         mesh = _Mesh()
         vert_0 = mesh.add_vert(0, 0, 0)
@@ -761,7 +761,7 @@ class TestSelectionHasVertexOverlaps:
         assert SELECTION.HAS_VERTEX_OVERLAPS not in tokens
 
 
-class TestAnalyseEditMeshEdgeMarks:
+class TestAnalyzeEditMeshEdgeMarks:
     def test_seam(self) -> None:
         mesh = _make_quad()
         data = mesh.build()
@@ -811,7 +811,7 @@ class TestAnalyseEditMeshEdgeMarks:
         assert MESH.HAS_EDGE_MARKS not in tokens
 
 
-class TestAnalyseEditMeshEdgeMode:
+class TestAnalyzeEditMeshEdgeMode:
     def test_loose_edge(self) -> None:
         mesh = _Mesh()
         vert_0 = mesh.add_vert(0, 0, 0)
@@ -1564,7 +1564,7 @@ class TestMeshSelectionCircularizable:
         assert MESH.SELECTION_IS_CIRCULARIZABLE in tokens
 
 
-class TestAnalyseEditMeshFaceMode:
+class TestAnalyzeEditMeshFaceMode:
     def test_face_type_scan_no_active(self) -> None:
         triangle_data  = _make_triangle().build()
         quad_data = _make_quad().build()
@@ -2022,7 +2022,7 @@ def _make_corner_quads() -> _Mesh:
 
 # Each token matches what a tool that sets lengths needs: exactly two vertices in different positions,
 # edges that each have a length and share no vertex, or quads that each have an area and share no vertex.
-class TestAnalyseEditMeshSeparateSelections:
+class TestAnalyzeEditMeshSeparateSelections:
     def test_two_vertices_on_an_edge_are_a_non_coincident_pair(self) -> None:
         data = _make_quad().build()
         data["vert_select"][[0, 1]] = 1
@@ -2117,7 +2117,7 @@ class TestAnalyseEditMeshSeparateSelections:
         assert FACES.SELECTION_IS_SEPARATE_QUADS not in _mesh(data, mode_flags=MODE_FACE)
 
 
-class TestAnalyseEditMeshUnmarkedEdges:
+class TestAnalyzeEditMeshUnmarkedEdges:
     def test_unmarked_edge_lacks_sharp_or_seam(self) -> None:
         data = _make_quad().build()
         data["edge_select"][0] = 1

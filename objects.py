@@ -27,7 +27,7 @@ from bpy.types import Collection, Context, ID, Object
 from .polling import ctx_selected_objects
 
 
-# Both tolerances are larger than the float error in a matrix, and smaller than any difference a modeller would notice.
+# Both tolerances are larger than the float error in a matrix, and smaller than any difference a modeler would notice.
 ROTATION_TOLERANCE = 0.001
 
 SCALE_TOLERANCE = 0.0001
@@ -184,7 +184,7 @@ def objects_bounds_radius(objects: Sequence[Object], origin: Vector) -> float:
 
 
 # The box is built from every object's corners in world space, because
-# the average of each object's centre is not the middle of the box.
+# the average of each object's center is not the middle of the box.
 def objects_bounds_center(objects: Sequence[Object]) -> Vector:
     return bounds_center([
         obj.matrix_world @ Vector(corner)

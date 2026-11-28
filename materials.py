@@ -28,8 +28,8 @@ from .meshes import get_object_mesh
 GAMMA = 2.2
 
 
-# Colours are given in 8-bit sRGB, as a palette is usually picked. Blender reads a viewport colour as
-# linear, so each channel is raised to the power of `GAMMA` to show the colour the palette intended.
+# Colors are given in 8-bit sRGB, as a palette is usually picked. Blender reads a viewport color as
+# linear, so each channel is raised to the power of `GAMMA` to show the color the palette intended.
 def linear_color(color: tuple[int, int, int]) -> tuple[float, float, float, float]:
     red, green, blue = (pow(channel / 255, GAMMA) for channel in color)
 
@@ -37,7 +37,7 @@ def linear_color(color: tuple[int, int, int]) -> tuple[float, float, float, floa
 
 
 # From Blender 5.0, a new material is created with a Principled BSDF already connected, and the shaded viewport
-# reads its colour instead of the material's viewport colour. The colour is therefore written to the shader as well.
+# reads its color instead of the material's viewport color. The color is therefore written to the shader as well.
 def write_shader_color(material: Material, color: tuple[float, float, float, float], roughness: float) -> None:
     if material.node_tree is None:
         return

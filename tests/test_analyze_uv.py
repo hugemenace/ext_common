@@ -23,7 +23,7 @@ from typing import Any
 from numpy.typing import NDArray
 from collections.abc import Collection
 
-from .predict_shared import EditUvAnalyser, SELECTION, UV
+from .predict_shared import EditUvAnalyzer, SELECTION, UV
 
 
 UV_MODE_VERTEX = 1
@@ -57,7 +57,7 @@ def _strip(quad_count: int, split: bool = False) -> tuple[Faces, FaceUvs, Positi
     return faces, face_uvs, positions
 
 
-def _analyse(
+def _analyze(
     faces: Faces,
     face_uvs: FaceUvs,
     positions: Positions,
@@ -85,8 +85,8 @@ def _analyse(
     def _flags(indices: Collection[int], count: int) -> NDArray[np.uint8]:
         return np.array([1 if index in indices else 0 for index in range(count)], dtype=np.uint8)
 
-    analyser = EditUvAnalyser()
-    analyser.set_loops(
+    analyzer = EditUvAnalyzer()
+    analyzer.set_loops(
         np.array(vert_indices, dtype=np.int32),
         np.array(edge_indices, dtype=np.int32),
         np.array(uvs, dtype=np.float32).reshape((loop_count, 2)),
@@ -95,21 +95,21 @@ def _analyse(
         _flags(edge_select, loop_count),
         _flags(pins, loop_count),
     )
-    analyser.set_faces(_flags(face_select, len(faces)), np.array(loop_offsets, dtype=np.int32))
-    analyser.set_mode(mode | (UV_MODE_SYNC if sync else 0))
+    analyzer.set_faces(_flags(face_select, len(faces)), np.array(loop_offsets, dtype=np.int32))
+    analyzer.set_mode(mode | (UV_MODE_SYNC if sync else 0))
 
-    return set(analyser.analyse())
+    return set(analyzer.analyze())
 
 
 def _uv(quad_count: int, mode: int, split: bool = False, **kwargs: Any) -> set[str]:
-    return _analyse(*_strip(quad_count, split), mode, **kwargs)
+    return _analyze(*_strip(quad_count, split), mode, **kwargs)
 
 
-class TestAnalyseEditUvSelection:
+class TestAnalyzeEditUvSelection:
     def test_empty(self) -> None:
-        analyser = EditUvAnalyser()
-        analyser.set_mode(UV_MODE_VERTEX)
-        assert set(analyser.analyse()) == {UV.IS_VERTEX_MODE, SELECTION.NONE}
+        analyzer = EditUvAnalyzer()
+        analyzer.set_mode(UV_MODE_VERTEX)
+        assert set(analyzer.analyze()) == {UV.IS_VERTEX_MODE, SELECTION.NONE}
 
     def test_mode_tokens(self) -> None:
         assert UV.IS_VERTEX_MODE in _uv(1, UV_MODE_VERTEX)
@@ -158,7 +158,7 @@ class TestAnalyseEditUvSelection:
         assert SELECTION.SUBSET in tokens
 
 
-class TestAnalyseEditUvIslands:
+class TestAnalyzeEditUvIslands:
     def test_single_island(self) -> None:
         assert UV.HAS_MULTIPLE_ISLANDS not in _uv(2, UV_MODE_FACE)
 
@@ -215,14 +215,14 @@ class TestAnalyseEditUvIslands:
         assert UV.SELECTION_IS_SPLITTABLE not in tokens
 
 
-class TestAnalyseEditUvSimilar:
+class TestAnalyzeEditUvSimilar:
     # A single quad that is 0.5 x 0.25 in UV space but 1 x 1 in 3D.
     def _rectangle(self, **kwargs: Any) -> set[str]:
         faces: Faces = [[0, 1, 2, 3]]
         face_uvs: FaceUvs = [[(0, 0), (0.5, 0), (0.5, 0.25), (0, 0.25)]]
         positions: Positions = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
 
-        return _analyse(faces, face_uvs, positions, UV_MODE_EDGE, **kwargs)
+        return _analyze(faces, face_uvs, positions, UV_MODE_EDGE, **kwargs)
 
     def test_similar_length(self) -> None:
         tokens = self._rectangle(edge_select={0})
@@ -244,7 +244,7 @@ class TestAnalyseEditUvSimilar:
     def test_no_similar_area_in_uv_space(self) -> None:
         faces, face_uvs, positions = _strip(2)
         face_uvs[1] = [(0.2, 0), (0.6, 0), (0.6, 0.2), (0.2, 0.2)]
-        tokens = _analyse(faces, face_uvs, positions, UV_MODE_FACE, face_select={0})
+        tokens = _analyze(faces, face_uvs, positions, UV_MODE_FACE, face_select={0})
         assert UV.SELECTION_HAS_SIMILAR_AREA not in tokens
         assert UV.SELECTION_HAS_SIMILAR_AREA_3D in tokens
 
@@ -264,7 +264,7 @@ class TestAnalyseEditUvSimilar:
         assert UV.SELECTION_HAS_SIMILAR_LENGTH not in tokens
 
 
-class TestAnalyseEditUvTraits:
+class TestAnalyzeEditUvTraits:
     def test_unselected_pins(self) -> None:
         assert UV.HAS_UNSELECTED_PINS in _uv(1, UV_MODE_VERTEX, pins={0})
 
@@ -281,7 +281,7 @@ class TestAnalyseEditUvTraits:
         faces, face_uvs, positions = _strip(1)
         face_uvs[0] = list(reversed(face_uvs[0]))
         faces[0] = list(reversed(faces[0]))
-        assert UV.HAS_FLIPPED_FACES in _analyse(faces, face_uvs, positions, UV_MODE_FACE)
+        assert UV.HAS_FLIPPED_FACES in _analyze(faces, face_uvs, positions, UV_MODE_FACE)
 
     def test_no_flipped_face(self) -> None:
         assert UV.HAS_FLIPPED_FACES not in _uv(2, UV_MODE_FACE)
@@ -292,7 +292,7 @@ class TestAnalyseEditUvTraits:
     def test_multiple_tiles(self) -> None:
         faces, face_uvs, positions = _strip(2, split=True)
         face_uvs[1] = [(u + 1.0, v) for u, v in face_uvs[1]]
-        assert UV.HAS_MULTIPLE_TILES in _analyse(faces, face_uvs, positions, UV_MODE_FACE)
+        assert UV.HAS_MULTIPLE_TILES in _analyze(faces, face_uvs, positions, UV_MODE_FACE)
 
     def test_adjacent_faces_do_not_overlap(self) -> None:
         assert UV.HAS_OVERLAPPING_FACES not in _uv(3, UV_MODE_FACE)
@@ -301,12 +301,12 @@ class TestAnalyseEditUvTraits:
         faces = [[0, 1, 2, 3], [4, 5, 6, 7]]
         square = [(0, 0), (0.2, 0), (0.2, 0.2), (0, 0.2)]
         positions: Positions = [(x, y, 0) for x, y in [(0, 0), (1, 0), (1, 1), (0, 1), (2, 0), (3, 0), (3, 1), (2, 1)]]
-        assert UV.HAS_OVERLAPPING_FACES in _analyse(faces, [square, square], positions, UV_MODE_FACE)
+        assert UV.HAS_OVERLAPPING_FACES in _analyze(faces, [square, square], positions, UV_MODE_FACE)
 
     def test_island_overlapping_itself(self) -> None:
         # Quad 1 shares quad 0's right edge UVs but folds back over quad 0.
         faces, face_uvs, positions = _strip(2)
         face_uvs[1] = [(0.2, 0), (0.05, 0), (0.05, 0.2), (0.2, 0.2)]
-        tokens = _analyse(faces, face_uvs, positions, UV_MODE_FACE)
+        tokens = _analyze(faces, face_uvs, positions, UV_MODE_FACE)
         assert UV.HAS_MULTIPLE_ISLANDS not in tokens
         assert UV.HAS_OVERLAPPING_FACES in tokens

@@ -56,7 +56,7 @@ PREDICTIONS = (predict_preferences.ENABLED, predict_preferences.AUTOMATIC_SKIPPI
 
 
 def draw_general(layout: UILayout, preferences: AddonPreferences) -> None:
-    for name in ("enabled", "count", "factor", "label", "mode", "flags", "colour"):
+    for name in ("enabled", "count", "factor", "label", "mode", "flags", "color"):
         layout.prop(preferences, name)
 
     inactive = () if preferences.enable_auto_prediction_threshold else (predict_preferences.MAX_TIME,)
@@ -81,7 +81,7 @@ class ProbePreferences(UsageStatsPreferences, bpy.types.AddonPreferences):
     label: StringProperty(name="Label", default="Hello", update=record_update)
     mode: EnumProperty(name="Mode", items=MODES, default="A")
     flags: EnumProperty(name="Flags", items=FLAGS, options={"ENUM_FLAG"}, default={"Y"})
-    colour: FloatVectorProperty(name="Colour", subtype="COLOR", size=3, min=0.0, max=1.0, default=(0.1, 0.2, 0.3))
+    color: FloatVectorProperty(name="Color", subtype="COLOR", size=3, min=0.0, max=1.0, default=(0.1, 0.2, 0.3))
     restart_needed: BoolProperty(name="Restart Needed", options={"SKIP_SAVE"})
     enable_predictions: toggle_property(predict_preferences.ENABLED, update=record_toggle)
     enable_auto_prediction_threshold: toggle_property(predict_preferences.AUTOMATIC_SKIPPING)

@@ -30,8 +30,8 @@ from bpy.types import Mesh, MeshUVLoopLayer
 # shares this one corner attribute, so a UV map that is not active reads the same selection as the active one.
 UV_SELECTION_ATTRIBUTE = ".uv_select_vert"
 
-# Each type maps to its RNA field and its number of components. Types with no meaning as
-# a colour, such as quaternions and matrices, are not listed, so they cannot be read.
+# Each type maps to its RNA field and its number of components. Types with no meaning
+# as a color, such as quaternions and matrices, are not listed, so they cannot be read.
 _ATTRIBUTE_FIELDS: dict[str, tuple[str, int]] = {
     "FLOAT": ("value", 1),
     "INT": ("value", 1),
@@ -147,7 +147,7 @@ def world_normals(mesh: Mesh, matrix_world: Matrix) -> NDArray[np.float32]:
 
     inverse = np.array(matrix_world.inverted_safe(), dtype=np.float32)
 
-    return _normalised(normals.reshape(-1, 3) @ inverse[:3, :3])
+    return _normalized(normals.reshape(-1, 3) @ inverse[:3, :3])
 
 
 # The tangents are Blender's own, so they match the MikkTSpace tangents that Blender bakes and renders
@@ -170,7 +170,7 @@ def world_tangents(
 
     matrix = np.array(matrix_world, dtype=np.float32)
 
-    return _normalised(tangents.reshape(-1, 3) @ matrix[:3, :3].T), signs
+    return _normalized(tangents.reshape(-1, 3) @ matrix[:3, :3].T), signs
 
 
 def attribute_is_readable(mesh: Mesh, name: str) -> bool:
@@ -184,7 +184,7 @@ def attribute_is_readable(mesh: Mesh, name: str) -> bool:
 
 
 # Every attribute is read as RGBA, so each type gives an array of the same shape. A value with one component
-# fills red, green and blue, so a float attribute reads as grey. Any other missing component is 1. UV maps can
+# fills red, green and blue, so a float attribute reads as gray. Any other missing component is 1. UV maps can
 # be read too, since Blender stores them as `FLOAT2` corner attributes. The second value is `True` if the
 # attribute is on corners rather than points. If the attribute cannot be read, the result is `None` and `False`.
 def read_attribute_rgba(mesh: Mesh, name: str) -> tuple[NDArray[np.float32] | None, bool]:
@@ -316,8 +316,8 @@ def _corner_flags(collection: Any, corner_count: int) -> NDArray[np.bool_]:
 
 
 # If corner vectors have different lengths, interpolating between them biases
-# the result towards the longer ones. Each vector is normalised to avoid that.
-def _normalised(vectors: NDArray[np.float32]) -> NDArray[np.float32]:
+# the result towards the longer ones. Each vector is normalized to avoid that.
+def _normalized(vectors: NDArray[np.float32]) -> NDArray[np.float32]:
     lengths = np.linalg.norm(vectors, axis=1, keepdims=True)
     np.divide(vectors, lengths, out=vectors, where=lengths > 0.0)
 

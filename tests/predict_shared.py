@@ -26,23 +26,23 @@ from ..tooling.lib.native import load_binary
 
 TEST_MODULE = Path(__file__).resolve().parents[1] / "test_module"
 
-# The analysers only exist in a native module, so the tests load the test module's binary. Build it
-# first with `tooling/build_native.py`. The stubs in `predict_analysers` give the analysers their types.
+# The analyzers only exist in a native module, so the tests load the test module's binary. Build it
+# first with `tooling/build_native.py`. The stubs in `predict_analyzers` give the analyzers their types.
 if TYPE_CHECKING:
-    from .. import predict_analysers as _native
+    from .. import predict_analyzers as _native
 else:
     _native = load_binary(TEST_MODULE)
 
 
-ObjectAnalyser = _native.ObjectAnalyser
-EditMeshAnalyser = _native.EditMeshAnalyser
-EditCurveAnalyser = _native.EditCurveAnalyser
-EditArmatureAnalyser = _native.EditArmatureAnalyser
-EditLatticeAnalyser = _native.EditLatticeAnalyser
-EditUvAnalyser = _native.EditUvAnalyser
-PoseArmatureAnalyser = _native.PoseArmatureAnalyser
-MeshShapeAnalyser = _native.MeshShapeAnalyser
-MeshIntersectionAnalyser = _native.MeshIntersectionAnalyser
+ObjectAnalyzer = _native.ObjectAnalyzer
+EditMeshAnalyzer = _native.EditMeshAnalyzer
+EditCurveAnalyzer = _native.EditCurveAnalyzer
+EditArmatureAnalyzer = _native.EditArmatureAnalyzer
+EditLatticeAnalyzer = _native.EditLatticeAnalyzer
+EditUvAnalyzer = _native.EditUvAnalyzer
+PoseArmatureAnalyzer = _native.PoseArmatureAnalyzer
+MeshShapeAnalyzer = _native.MeshShapeAnalyzer
+MeshIntersectionAnalyzer = _native.MeshIntersectionAnalyzer
 strip_common_affixes = _native.strip_common_affixes
 levenshtein_distance = _native.levenshtein_distance
 

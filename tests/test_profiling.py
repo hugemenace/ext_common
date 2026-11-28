@@ -43,7 +43,7 @@ def test_a_phase_is_recorded_when_its_block_raises() -> None:
     profile = profiling.Profile()
 
     with pytest.raises(RuntimeError), profile.phase("bake"):
-        raise RuntimeError("cancelled")
+        raise RuntimeError("canceled")
 
     assert profile.phases["bake"][1] == 1
 

@@ -26,7 +26,7 @@ import subprocess
 from pathlib import Path
 
 from ..tooling.lib.smoke import smoke_test
-from .test_analyse_objects import MIRROR_NAMES
+from .test_analyze_objects import MIRROR_NAMES
 from .conftest import FAILING_PATH, REJECTED_PATH, Service
 
 
@@ -450,9 +450,9 @@ bpy.ops.object.mode_set(mode="OBJECT")
     assert drawn["EDIT"] == [["operator", hello, "Hello Cube", "EXEC_DEFAULT", {}], *footer]
 
 
-# The analyser gives `OBJECTS::TARGET_HAS_MIRROR_AFFIX` for the names in `MIRROR_NAMES` that Select
+# The analyzer gives `OBJECTS::TARGET_HAS_MIRROR_AFFIX` for the names in `MIRROR_NAMES` that Select
 # Mirror flips, so each pair of names is selected here with `object.select_mirror`. `Cube.001` has
-# no side, so the analyser does not give the token, but Select Mirror still selects `Cube`.
+# no side, so the analyzer does not give the token, but Select Mirror still selects `Cube`.
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
 def test_select_mirror_selects_the_mirrored_names(tmp_path: Path, variable: str) -> None:
@@ -822,7 +822,7 @@ print("PATREON", ui.patreon_message(HOST))
 
 @needs_blender
 @pytest.mark.parametrize("variable", BLENDERS)
-def test_settings_build_their_properties_and_draw_as_labelled_rows(tmp_path: Path, variable: str) -> None:
+def test_settings_build_their_properties_and_draw_as_labeled_rows(tmp_path: Path, variable: str) -> None:
     script = """
 import json
 
@@ -952,7 +952,7 @@ def inside_l(point):
     return (0 <= point.x <= 1 and 0 <= point.y <= 4) or (0 <= point.x <= 4 and 0 <= point.y <= 1)
 
 
-# The average of an L shape's corners lies outside the shape, so the centre on the plane must be a different point.
+# The average of an L shape's corners lies outside the shape, so the center on the plane must be a different point.
 outline = [Vector(point) for point in ((0, 0, 0), (4, 0, 0), (4, 1, 0), (1, 1, 0), (1, 4, 0), (0, 4, 0))]
 center = polygons.polygon_center_on_plane(outline, Vector(), up)
 median = sum(outline, Vector()) / len(outline)
@@ -1401,14 +1401,14 @@ except AssertionError:
     print("NOT ON EDGE")
 
 
-def neighbours(face):
+def neighbors(face):
     return (other for edge in face.edges for other in edge.link_faces)
 
 
 first_face = bm.faces[0]
 opposite = next(face for face in bm.faces if face.normal.dot(first_face.normal) < 0)
-print("LINKED", [indices(group) for group in meshes.linked_groups([first_face, opposite], neighbours)])
-whole = meshes.linked_groups(list(bm.faces), neighbours)
+print("LINKED", [indices(group) for group in meshes.linked_groups([first_face, opposite], neighbors)])
+whole = meshes.linked_groups(list(bm.faces), neighbors)
 print("BREADTH FIRST", len(whole), whole[0][0] == first_face, whole[0][-1] == opposite, len(whole[0]))
 print("SELECT MODES", *(len(meshes.select_mode_elements(bm, mode)) for mode in ("VERTEX", "EDGE", "FACE")))
 

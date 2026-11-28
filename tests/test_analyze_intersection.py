@@ -24,7 +24,7 @@ import numpy as np
 from typing import NamedTuple
 from collections.abc import Sequence
 
-from .predict_shared import INTERSECTION, MeshIntersectionAnalyser
+from .predict_shared import INTERSECTION, MeshIntersectionAnalyzer
 
 
 Vector = tuple[float, float, float]
@@ -49,11 +49,11 @@ def _box(low: Vector, high: Vector) -> Mesh:
     return Mesh(positions, BOX_FACES)
 
 
-def _cube(centre: Vector, size: float = 2.0) -> Mesh:
+def _cube(center: Vector, size: float = 2.0) -> Mesh:
     half = size / 2
 
     return _box(
-        (centre[0] - half, centre[1] - half, centre[2] - half), (centre[0] + half, centre[1] + half, centre[2] + half),
+        (center[0] - half, center[1] - half, center[2] - half), (center[0] + half, center[1] + half, center[2] + half),
     )
 
 
@@ -99,13 +99,13 @@ def _l_prism() -> Mesh:
 
 
 def _intersection(active: Mesh, *others: Mesh) -> set[str]:
-    analyser = MeshIntersectionAnalyser()
-    analyser.set_active(*_arrays(active))
+    analyzer = MeshIntersectionAnalyzer()
+    analyzer.set_active(*_arrays(active))
 
     for mesh in others:
-        analyser.add_mesh(*_arrays(mesh))
+        analyzer.add_mesh(*_arrays(mesh))
 
-    return set(analyser.analyse())
+    return set(analyzer.analyze())
 
 
 CUBE = _cube((0, 0, 0))
@@ -196,7 +196,7 @@ class TestSeveralMeshes:
 class TestInvalidMeshes:
     def test_a_mesh_added_before_the_active_mesh_raises(self) -> None:
         with pytest.raises(ValueError, match="active mesh must be set"):
-            MeshIntersectionAnalyser().add_mesh(*_arrays(CUBE))
+            MeshIntersectionAnalyzer().add_mesh(*_arrays(CUBE))
 
     def test_an_index_out_of_range_raises(self) -> None:
         with pytest.raises(ValueError, match="out of range"):

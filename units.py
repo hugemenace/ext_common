@@ -56,13 +56,16 @@ _LENGTH_UNITS: dict[str, _LengthUnit] = {
 
 _METERS_PER_YARD = 0.9144
 
-# Typed units are matched without regard to case, so each name here is lower case.
+# Typed units are matched without regard to case, so each name here is lower case. A
+# user can also type the British spelling of a metric unit, so those names are kept.
 _TYPED_LENGTH_NAMES = {
-    "KILOMETERS": ("km", "kilometer", "kilometers", "kilometre", "kilometres"),
-    "METERS": ("m", "meter", "meters", "metre", "metres"),
-    "CENTIMETERS": ("cm", "centimeter", "centimeters", "centimetre", "centimetres"),
-    "MILLIMETERS": ("mm", "millimeter", "millimeters", "millimetre", "millimetres"),
-    "MICROMETERS": ("µm", "um", "micrometer", "micrometers", "micrometre", "micrometres", "micron", "microns"),
+    "KILOMETERS": ("km", "kilometer", "kilometers", "kilometre", "kilometres"),  # codespell:ignore
+    "METERS": ("m", "meter", "meters", "metre", "metres"),  # codespell:ignore
+    "CENTIMETERS": ("cm", "centimeter", "centimeters", "centimetre", "centimetres"),  # codespell:ignore
+    "MILLIMETERS": ("mm", "millimeter", "millimeters", "millimetre", "millimetres"),  # codespell:ignore
+    "MICROMETERS": (
+        "µm", "um", "micrometer", "micrometers", "micrometre", "micrometres", "micron", "microns",  # codespell:ignore
+    ),
     "MILES": ("mi", "mile", "miles"),
     "FEET": ("'", "ft", "foot", "feet"),
     "INCHES": ('"', "in", "inch", "inches"),
@@ -110,7 +113,7 @@ def _active_angle_in_degrees() -> bool:
     return settings is None or settings.system_rotation == "DEGREES"
 
 
-# With a large unit such as kilometres, a small value can round to zero at the unit's precision.
+# With a large unit such as kilometers, a small value can round to zero at the unit's precision.
 # Only then are more decimals added, enough to show `_SIGNIFICANT_DIGITS` significant digits.
 def _adaptive_precision(display_value: float, base_precision: int) -> int:
     magnitude = abs(display_value)
@@ -180,7 +183,7 @@ def parse_length(text: str) -> float:
     unit = _active_length_unit()
     bare_factor = unit[1] if unit is not None else 1.0
 
-    # One Blender unit is one metre, so a value typed with its own unit is read in metres even with no unit system.
+    # One Blender unit is one meter, so a value typed with its own unit is read in meters even with no unit system.
     return _parse_with_units(text, _TYPED_LENGTH_FACTORS, bare_factor) / _scale_length()
 
 

@@ -29,11 +29,11 @@ from .vertex_groups import active_deform_layer
 from .polling import ctx_is_edit_mesh_edge_mode, ctx_is_edit_mesh_face_mode, ctx_is_edit_mesh_vertex_mode
 
 if TYPE_CHECKING:
-    from .predict_analysers import EditMeshAnalyser
+    from .predict_analyzers import EditMeshAnalyzer
 
 
-# The analyser comes from the extension's native module, because `common` has none of its own.
-def analyse_edit_mesh(analyser: "EditMeshAnalyser", context: Context, bm: BMesh) -> list[str]:
+# The analyzer comes from the extension's native module, because `common` has none of its own.
+def analyze_edit_mesh(analyzer: "EditMeshAnalyzer", context: Context, bm: BMesh) -> list[str]:
     mesh = bpy.data.meshes.new("_predict_tmp")
     bm.to_mesh(mesh)
 
@@ -138,14 +138,14 @@ def analyse_edit_mesh(analyser: "EditMeshAnalyser", context: Context, bm: BMesh)
             active_vert_in_vertex_group = 1
 
     mode_flags = (
-        (analyser.MODE_VERTEX if ctx_is_edit_mesh_vertex_mode(context) else 0)
-        | (analyser.MODE_EDGE if ctx_is_edit_mesh_edge_mode(context) else 0)
-        | (analyser.MODE_FACE if ctx_is_edit_mesh_face_mode(context) else 0)
+        (analyzer.MODE_VERTEX if ctx_is_edit_mesh_vertex_mode(context) else 0)
+        | (analyzer.MODE_EDGE if ctx_is_edit_mesh_edge_mode(context) else 0)
+        | (analyzer.MODE_FACE if ctx_is_edit_mesh_face_mode(context) else 0)
     )
-    analyser.set_verts(vert_co, vert_select)
-    analyser.set_edges(edge_verts, edge_select, edge_seam, edge_sharp, edge_crease, edge_bevel)
-    analyser.set_faces(face_select, face_normals, face_loop_offsets, face_loop_edge_indices, face_loop_vert_indices)
-    analyser.set_active(active_vert_index, active_edge_index, active_face_index, active_vert_in_vertex_group)
-    analyser.set_mode(mode_flags)
+    analyzer.set_verts(vert_co, vert_select)
+    analyzer.set_edges(edge_verts, edge_select, edge_seam, edge_sharp, edge_crease, edge_bevel)
+    analyzer.set_faces(face_select, face_normals, face_loop_offsets, face_loop_edge_indices, face_loop_vert_indices)
+    analyzer.set_active(active_vert_index, active_edge_index, active_face_index, active_vert_in_vertex_group)
+    analyzer.set_mode(mode_flags)
 
-    return analyser.analyse()
+    return analyzer.analyze()

@@ -30,7 +30,7 @@ from .objects import bounds_center, bounds_size
 FLAT_AXIS_SIZE = 1.0
 
 # If an object has no depth along an axis, the lattice cannot be scaled to it on that axis. The
-# tolerance is far below any size a modeller would build, so only a truly flat object counts as flat.
+# tolerance is far below any size a modeler would build, so only a truly flat object counts as flat.
 FLAT_EXTENT_TOLERANCE = 0.0001
 
 AXIS_COUNT = 3

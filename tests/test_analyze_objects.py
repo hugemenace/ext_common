@@ -22,7 +22,7 @@ import numpy as np
 
 from numpy.typing import NDArray
 
-from .predict_shared import ObjectAnalyser, HIERARCHY, OBJECTS, SCENE, SELECTION
+from .predict_shared import ObjectAnalyzer, HIERARCHY, OBJECTS, SCENE, SELECTION
 
 
 # Each active object, the other object in the scene, and whether Select Mirror selects the other object, as
@@ -110,26 +110,26 @@ def _objects(
         objects_have_modifiers if objects_have_modifiers is not None else np.zeros(count, dtype=np.int32)
     )
 
-    analyser = ObjectAnalyser()
-    analyser.set_objects(
+    analyzer = ObjectAnalyzer()
+    analyzer.set_objects(
         names, types, flags, object_dimensions_x, object_dimensions_y, object_dimensions_z, objects_have_materials,
         objects_have_modifiers,
     )
-    analyser.set_scene(has_active_camera)
-    analyser.set_active_index(active_index)
-    analyser.set_active_data(light_type, has_materials, data_users, dimension_x, dimension_y, dimension_z)
-    analyser.set_active_hierarchy(children, children_have_children, has_parent, parent_has_parent, sibling_count)
-    analyser.set_active_location(location_x, location_y, location_z)
-    analyser.set_active_rotation(rotation_mode, rotation_w, rotation_x, rotation_y, rotation_z)
-    analyser.set_active_scale(scale_x, scale_y, scale_z)
-    analyser.set_active_collection(in_collection)
-    analyser.set_active_constraints(constraint_keys or [])
-    analyser.set_active_modifiers(modifier_keys or [])
+    analyzer.set_scene(has_active_camera)
+    analyzer.set_active_index(active_index)
+    analyzer.set_active_data(light_type, has_materials, data_users, dimension_x, dimension_y, dimension_z)
+    analyzer.set_active_hierarchy(children, children_have_children, has_parent, parent_has_parent, sibling_count)
+    analyzer.set_active_location(location_x, location_y, location_z)
+    analyzer.set_active_rotation(rotation_mode, rotation_w, rotation_x, rotation_y, rotation_z)
+    analyzer.set_active_scale(scale_x, scale_y, scale_z)
+    analyzer.set_active_collection(in_collection)
+    analyzer.set_active_constraints(constraint_keys or [])
+    analyzer.set_active_modifiers(modifier_keys or [])
 
-    return set(analyser.analyse())
+    return set(analyzer.analyze())
 
 
-class TestAnalyseObjects:
+class TestAnalyzeObjects:
     def test_empty_scene_returns_nothing(self) -> None:
         tokens = _objects()
         assert tokens == set()

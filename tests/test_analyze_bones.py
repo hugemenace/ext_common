@@ -21,7 +21,7 @@ import numpy as np
 
 from typing import Any
 
-from .predict_shared import EditArmatureAnalyser, PoseArmatureAnalyser, BONES, HIERARCHY, SELECTION
+from .predict_shared import EditArmatureAnalyzer, PoseArmatureAnalyzer, BONES, HIERARCHY, SELECTION
 
 
 def _bones(
@@ -49,8 +49,8 @@ def _bones(
     collections  = collections  or [""] * len(names)
 
     if pose:
-        analyser = PoseArmatureAnalyser()
-        analyser.set_bones(
+        analyzer = PoseArmatureAnalyzer()
+        analyzer.set_bones(
             names,
             np.ascontiguousarray(select,      dtype=np.uint8),
             np.ascontiguousarray(lengths,     dtype=np.float32),
@@ -58,16 +58,16 @@ def _bones(
             np.ascontiguousarray(child_counts, dtype=np.int32),
             colors, shapes, collections,
         )
-        analyser.set_active_pose(
+        analyzer.set_active_pose(
             active_rotation_mode,
             active_rotation_w, active_rotation_x, active_rotation_y, active_rotation_z,
             active_scale_x, active_scale_y, active_scale_z,
         )
 
-        return set(analyser.analyse())
+        return set(analyzer.analyze())
 
-    analyser = EditArmatureAnalyser()
-    analyser.set_bones(
+    analyzer = EditArmatureAnalyzer()
+    analyzer.set_bones(
         names,
         np.ascontiguousarray(select,      dtype=np.uint8),
         np.ascontiguousarray(lengths,     dtype=np.float32),
@@ -76,10 +76,10 @@ def _bones(
         colors, shapes, collections,
     )
 
-    return set(analyser.analyse())
+    return set(analyzer.analyze())
 
 
-class TestAnalyseBones:
+class TestAnalyzeBones:
     def test_empty_armature(self) -> None:
         tokens = _bones([], [], [], [], [])
         assert tokens == set()
@@ -266,7 +266,7 @@ class TestAnalyseBones:
         assert BONES.SELECTION_HAS_SHARED_SHAPES in tokens
 
     def test_pose_armature_same_as_edit(self) -> None:
-        # The pose analyser runs the same bone analysis, and only adds tokens
+        # The pose analyzer runs the same bone analysis, and only adds tokens
         # for the active bone's rotation and scale, which are unchanged here.
         kwargs: dict[str, Any] = dict(
             names=["arm.l", "arm.r"],
